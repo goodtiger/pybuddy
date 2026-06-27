@@ -244,7 +244,7 @@ test.describe('PyBuddy learning smoke', () => {
   test('parent dashboard reflects real progress instead of demo numbers', async ({ page }) => {
     await page.goto('/parent');
 
-    await expect(page.getByText('0/27')).toHaveCount(2);
+    await expect(page.getByText('0/42')).toHaveCount(2);
     await expect(page.getByText('0 分钟', { exact: true })).toBeVisible();
     await expect(page.getByText('完成第一课后，这里会自动记录孩子学会的内容。')).toBeVisible();
     await expect(page.getByText('86%')).toHaveCount(0);
@@ -267,7 +267,7 @@ test.describe('PyBuddy learning smoke', () => {
     });
     await page.reload();
 
-    await expect(page.getByText('1/27')).toHaveCount(2);
+    await expect(page.getByText('1/42')).toHaveCount(2);
     await expect(page.getByText('6 分钟', { exact: true })).toBeVisible();
     await expect(page.getByText('用 print 输出文字')).toBeVisible();
     await expect(page.getByText('20%')).toBeVisible();

@@ -101,7 +101,17 @@ export function BlockEditor({ onCodeChange, showPreview = true }: { onCodeChange
 
     workspaceRef.current = workspace;
 
+    let initialized = false;
+    const initializationFallback = window.setTimeout(() => {
+      initialized = true;
+    }, 0);
+
     workspace.addChangeListener((event: Blockly.Events.Abstract) => {
+      if (event.type === Blockly.Events.FINISHED_LOADING) {
+        initialized = true;
+        return;
+      }
+      if (!initialized) return;
       if (event.type === Blockly.Events.UI) return;
       const code = pythonGenerator.workspaceToCode(workspace);
       useLessonStore.getState().setPythonCode(code);
@@ -109,6 +119,7 @@ export function BlockEditor({ onCodeChange, showPreview = true }: { onCodeChange
     });
 
     return () => {
+      window.clearTimeout(initializationFallback);
       workspace.dispose();
       workspaceRef.current = null;
     };

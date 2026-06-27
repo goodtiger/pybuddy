@@ -410,14 +410,18 @@ export function generateTutorReply({
   lesson,
   currentCode,
   currentError,
+  inputAlreadyChecked = false,
 }: {
   message: string;
   lesson: Lesson;
   currentCode: string;
   currentError?: string | null;
+  inputAlreadyChecked?: boolean;
 }): string {
-  const safety = checkTutorInput(message);
-  if (!safety.safe) return safety.reason || '我们先回到这节 Python 课吧。';
+  if (!inputAlreadyChecked) {
+    const safety = checkTutorInput(message);
+    if (!safety.safe) return safety.reason || '我们先回到这节 Python 课吧。';
+  }
 
   const lower = message.toLowerCase();
 

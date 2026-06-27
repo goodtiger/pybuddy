@@ -38,6 +38,7 @@ opencode.json
 *.tsbuildinfo
 next-env.d.ts
 .gstack/
+.omo/
 .playwright-mcp/
 
 # sisyphus local

@@ -104,6 +104,7 @@ function localReply(payload: z.infer<typeof TutorRequestSchema>) {
     lesson: payload.lesson,
     currentCode: payload.currentCode,
     currentError: payload.currentError,
+    inputAlreadyChecked: true,
   });
 }
 

@@ -1,20 +1,20 @@
 import type { Metadata, Viewport } from "next";
-import { Quicksand, JetBrains_Mono } from "next/font/google";
+import localFont from "next/font/local";
 import { AppPreferencesProvider } from "@/components/AppPreferencesProvider";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { BottomNav } from "@/components/ui/bottom-nav";
 import "./globals.css";
 
-const quicksand = Quicksand({
-  subsets: ["latin"],
+const quicksand = localFont({
+  src: "./fonts/GeistVF.woff",
   variable: "--font-quicksand",
-  weight: ["400", "500", "600", "700"],
+  weight: "100 900",
 });
 
-const jetbrains = JetBrains_Mono({
-  subsets: ["latin"],
+const jetbrains = localFont({
+  src: "./fonts/GeistMonoVF.woff",
   variable: "--font-jetbrains",
-  weight: ["400", "500"],
+  weight: "100 900",
 });
 
 export const metadata: Metadata = {

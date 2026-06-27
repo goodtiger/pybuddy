@@ -100,7 +100,7 @@ const TURTLE_BLOCKS: Record<string, any> = {
     init(this: Blockly.Block) {
       this.appendDummyInput()
         .appendField('如果')
-        .appendField(new Blockly.FieldTextInput('天气'), 'NAME')
+        .appendField(new Blockly.FieldTextInput('weather'), 'NAME')
         .appendField('是')
         .appendField(new Blockly.FieldTextInput('晴天'), 'VALUE');
       this.appendDummyInput()

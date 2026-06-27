@@ -9,10 +9,10 @@ interface ButtonProps extends ButtonHTMLAttributes<HTMLButtonElement> {
 }
 
 const variantClasses: Record<ButtonVariant, string> = {
-  primary: 'bg-primary text-white hover:bg-primary-light shadow-kid-3d',
-  secondary: 'bg-secondary text-white hover:bg-secondary-light shadow-kid-3d',
-  accent: 'bg-accent text-gray-800 hover:bg-accent-light shadow-kid-3d',
-  ghost: 'bg-transparent text-primary hover:bg-primary-container',
+  primary: 'bg-[#2563EB] text-white shadow-[0_4px_0_rgba(30,64,175,0.28),0_14px_28px_rgba(37,99,235,0.2)] hover:bg-[#3B82F6] hover:-translate-y-0.5',
+  secondary: 'bg-[#16A34A] text-white shadow-[0_4px_0_rgba(21,128,61,0.28),0_14px_28px_rgba(22,163,74,0.2)] hover:bg-[#22C55E] hover:-translate-y-0.5',
+  accent: 'bg-[#FBBF24] text-[#422006] shadow-[0_4px_0_rgba(180,83,9,0.22),0_14px_28px_rgba(245,158,11,0.18)] hover:bg-[#FCD34D] hover:-translate-y-0.5',
+  ghost: 'bg-white/70 text-[#2563EB] ring-1 ring-[#BFDBFE] hover:bg-[#EFF6FF] hover:text-[#1D4ED8]',
 };
 
 const sizeClasses = {
@@ -26,7 +26,7 @@ export const Button = forwardRef<HTMLButtonElement, ButtonProps>(
       <button
         ref={ref}
         className={clsx(
-          'font-heading font-bold rounded-kid-full transition-all duration-150 active:translate-y-1 active:shadow-none disabled:opacity-50 disabled:cursor-not-allowed no-select',
+          'font-heading font-bold rounded-kid-full transition-all duration-150 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[var(--focus-ring)] active:translate-y-1 active:shadow-none disabled:cursor-not-allowed disabled:opacity-50 no-select',
           variantClasses[variant],
           sizeClasses[size],
           className

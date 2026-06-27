@@ -15,7 +15,13 @@ import { useUserStore } from '@/store/user-store';
 import type { Lesson } from '@/types/lesson';
 
 const SPACING = 220;
-const ZONE_COLORS = ['#8B5CF6', '#34D399', '#B5A642', '#3B82F6'];
+const ZONE_COLORS = ['#7C3AED', '#0F9F78', '#C08403', '#2563EB'];
+const ZONE_BACKGROUNDS = [
+  'linear-gradient(180deg, #F5F3FF 0%, #EEF2FF 100%)',
+  'linear-gradient(180deg, #ECFDF5 0%, #E0F2FE 100%)',
+  'linear-gradient(180deg, #FFFBEB 0%, #F7FEE7 100%)',
+  'linear-gradient(180deg, #EFF6FF 0%, #F8FAFC 100%)',
+];
 const ZONE_LABELS: Record<number, string[]> = {
   1: ['基础语法', '海龟入门', '循环图形', '综合创作'],
   2: ['条件判断', '随机与列表', '函数魔法', '综合项目'],
@@ -133,6 +139,7 @@ export default function MapPage() {
     () => lessons.filter((lesson) => completedLessons.includes(getProgressLessonKey(lesson.level, lesson.id))),
     [completedLessons, lessons]
   );
+  const progressPercent = lessons.length ? Math.round((completedInLevel.length / lessons.length) * 100) : 0;
   const displayedCurrentLesson =
     currentLevel === courseLevel ? currentLesson : Math.min(completedInLevel.length + 1, Math.max(1, lessons.length));
   const nextLesson = lessons.find((lesson) => !completedLessons.includes(getProgressLessonKey(lesson.level, lesson.id))) || lessons[lessons.length - 1];
@@ -161,71 +168,105 @@ export default function MapPage() {
   }
 
   return (
-    <div className="relative min-h-screen bg-noise-overlay">
-      <Card className="fixed right-4 top-4 z-30 w-[min(18rem,calc(100vw-2rem))] rounded-[16px] bg-white p-4 shadow-[0_4px_16px_rgba(0,0,0,0.1)]">
-        <div className="mb-3 flex items-center gap-3">
-          <MascotAvatar expression="happy" size="md" />
-          <div>
-            <p className="text-[16px] font-quicksand font-bold text-[#1F2937]">Level {courseLevel}</p>
-            <p className="text-[13px] text-[#6B7280]">{nickname} · {courseTitle}</p>
+    <div className="map-world-bg relative min-h-screen bg-noise-overlay pb-20 md:pb-0">
+      <Card className="surface-card-strong relative z-30 mx-auto mb-4 mt-4 w-[min(19rem,calc(100vw-2rem))] overflow-hidden rounded-[18px] bg-white/95 p-0 md:fixed md:right-4 md:top-4 md:mx-0 md:mb-0 md:mt-0">
+        <div className="bg-gradient-to-r from-[#2563EB] to-[#16A34A] p-4 text-white">
+          <div className="flex items-center gap-3">
+            <div className="rounded-[16px] bg-white/95 p-1 shadow-sm">
+              <MascotAvatar expression="happy" size="md" />
+            </div>
+            <div className="min-w-0">
+              <p className="text-[16px] font-quicksand font-bold">Level {courseLevel}</p>
+              <p className="truncate text-[13px] text-white/80">{nickname} · {courseTitle}</p>
+            </div>
           </div>
         </div>
-        <div className="space-y-2">
-          <div className="flex items-center gap-2 text-sm">
-            <StarIcon className="h-4 w-4 text-[#F59E0B]" filled />
-            <span className="font-quicksand font-bold text-[#1F2937]">{totalStars} 星星</span>
+        <div className="p-4">
+          <div className="mb-3">
+            <div className="mb-1 flex items-center justify-between text-[12px] font-quicksand font-bold text-[#334155]">
+              <span>课程进度</span>
+              <span>{progressPercent}%</span>
+            </div>
+            <div className="h-2.5 overflow-hidden rounded-full bg-[#E2E8F0]">
+              <div
+                className="h-full rounded-full bg-gradient-to-r from-[#22C55E] to-[#3B82F6] transition-all duration-500"
+                style={{ width: `${progressPercent}%` }}
+              />
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-[#EF4444]">🔥</span>
-            <span className="font-quicksand text-[#6B7280]">{streakDays} 天连续</span>
+          <div className="grid grid-cols-3 gap-2">
+            <div className="rounded-[12px] bg-[#FFFBEB] p-2">
+              <StarIcon className="h-4 w-4 text-[#F59E0B]" filled />
+              <p className="mt-1 text-[13px] font-quicksand font-bold text-[#1F2937]">{totalStars}</p>
+              <p className="text-[11px] text-[#92400E]">星星</p>
+            </div>
+            <div className="rounded-[12px] bg-[#FEF2F2] p-2">
+              <span className="text-[16px] text-[#EF4444]">火</span>
+              <p className="mt-1 text-[13px] font-quicksand font-bold text-[#1F2937]">{streakDays}</p>
+              <p className="text-[11px] text-[#991B1B]">连续</p>
+            </div>
+            <div className="rounded-[12px] bg-[#EFF6FF] p-2">
+              <span className="text-[16px] text-[#2563EB]">课</span>
+              <p className="mt-1 text-[13px] font-quicksand font-bold text-[#1F2937]">
+                {completedInLevel.length}/{lessons.length}
+              </p>
+              <p className="text-[11px] text-[#1D4ED8]">完成</p>
+            </div>
           </div>
-          <div className="flex items-center gap-2 text-sm">
-            <span className="text-[#3B82F6]">📚</span>
-            <span className="font-quicksand text-[#6B7280]">
-              {completedInLevel.length}/{lessons.length} 课程
-            </span>
+          <div className="mt-3 grid grid-cols-3 gap-2">
+            {[1, 2, 3].map((level) => (
+              <button
+                key={level}
+                onClick={() => router.push(`/map?level=${level}`)}
+                className={`rounded-full px-2 py-2 text-[13px] font-quicksand font-bold transition-all ${
+                  level === courseLevel
+                    ? 'bg-[#2563EB] text-white shadow-[0_8px_18px_rgba(37,99,235,0.22)]'
+                    : 'bg-[#EFF6FF] text-[#2563EB] hover:bg-[#DBEAFE]'
+                }`}
+              >
+                L{level}
+              </button>
+            ))}
           </div>
+          <Button
+            className="mt-4 w-full"
+            onClick={() => {
+              if (nextLesson) router.push(getLearnPath(nextLesson.level, nextLesson.id));
+            }}
+          >
+            继续学习
+          </Button>
+          <Button className="mt-2 w-full" variant="ghost" onClick={() => router.push('/register')}>
+            {users.length > 1 ? '切换学员' : '新增学员'}
+          </Button>
         </div>
-        <div className="mt-3 grid grid-cols-2 gap-2">
-          {[1, 2, 3].map((level) => (
-            <button
-              key={level}
-              onClick={() => router.push(`/map?level=${level}`)}
-              className={`rounded-full px-3 py-2 text-[13px] font-quicksand font-bold ${
-                level === courseLevel ? 'bg-[#3B82F6] text-white' : 'bg-[#EFF6FF] text-[#2563EB]'
-              }`}
-            >
-              Level {level}
-            </button>
-          ))}
-        </div>
-        <Button
-          className="mt-4 w-full"
-          onClick={() => {
-            if (nextLesson) router.push(getLearnPath(nextLesson.level, nextLesson.id));
-          }}
-        >
-          继续学习
-        </Button>
-        <Button className="mt-2 w-full" variant="ghost" onClick={() => router.push('/register')}>
-          {users.length > 1 ? '切换学员' : '新增学员'}
-        </Button>
       </Card>
 
       <div className="relative" style={{ height: `${svgHeight}px` }}>
-        {zones.map((zone) => (
+        {zones.map((zone, index) => (
           <div
             key={zone.name}
-            className="absolute w-full"
+            className="absolute w-full overflow-hidden border-y border-white/70"
             style={{
-              backgroundColor: zone.color,
+              background: ZONE_BACKGROUNDS[index % ZONE_BACKGROUNDS.length],
               top: `${zone.start * SPACING}px`,
               height: `${(zone.end - zone.start) * SPACING}px`,
             }}
           >
-            <h2 className="pt-4 text-center text-[22px] font-quicksand font-bold text-white drop-shadow-sm">
-              {zone.name}
-            </h2>
+            <div
+              className="absolute left-1/2 top-0 h-full w-[min(36rem,88vw)] -translate-x-1/2 opacity-40"
+              style={{
+                background: `radial-gradient(circle at 50% 20%, ${zone.color}2E 0, transparent 44%)`,
+              }}
+            />
+            <div className="relative mx-auto flex max-w-[720px] justify-center pt-4">
+              <h2
+                className="rounded-full border border-white/80 bg-white/80 px-4 py-2 text-center text-[15px] font-quicksand font-bold shadow-[0_8px_24px_rgba(15,23,42,0.08)] backdrop-blur-sm"
+                style={{ color: zone.color }}
+              >
+                {zone.name}
+              </h2>
+            </div>
           </div>
         ))}
 
@@ -238,15 +279,15 @@ export default function MapPage() {
         >
           <path
             d={`M 256 50 L 256 ${Math.max(50, svgHeight - 180)}`}
-            stroke="rgba(255,255,255,0.2)"
-            strokeWidth="3"
+            stroke="rgba(100,116,139,0.2)"
+            strokeWidth="4"
             strokeDasharray="8 8"
             strokeLinecap="round"
           />
           <path
             d={pathD}
-            stroke="white"
-            strokeWidth="3"
+            stroke="#2563EB"
+            strokeWidth="5"
             strokeLinecap="round"
             strokeDasharray="2000"
             strokeDashoffset={pathOffset}
@@ -268,14 +309,14 @@ export default function MapPage() {
               key={lesson.id}
               onClick={() => !isLocked && setSelectedLesson(lesson)}
               disabled={isLocked}
-              className={`absolute z-10 flex h-[58px] w-[58px] items-center justify-center rounded-full border-2 text-[13px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.15)] transition-transform no-select active:scale-95 ${
+              className={`absolute z-10 flex h-[62px] w-[62px] items-center justify-center rounded-full border text-[13px] font-bold transition-transform no-select active:scale-95 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-[#93C5FD] ${
                 isCompleted
-                  ? 'border-white bg-white text-[#1F2937]'
+                  ? 'border-white bg-white text-[#1F2937] shadow-[0_10px_24px_rgba(15,23,42,0.12)]'
                   : isCurrent
-                  ? 'map-node-current border-white bg-white text-[#1F2937] ring-4 ring-white/30'
-                  : 'cursor-not-allowed border-white/40 bg-white/20 text-white backdrop-blur-sm'
+                  ? 'map-node-current border-[#22C55E] bg-white text-[#1F2937] shadow-[0_12px_30px_rgba(22,163,74,0.24)] ring-4 ring-[#BBF7D0]'
+                  : 'cursor-not-allowed border-[#CBD5E1] bg-white/50 text-[#64748B] shadow-[0_8px_18px_rgba(15,23,42,0.06)] backdrop-blur-sm'
               }`}
-              style={{ left: `calc(50% + ${pos.x - 256 - 29}px)`, top: `${pos.y}px` }}
+              style={{ left: `calc(50% + ${pos.x - 256 - 31}px)`, top: `${pos.y}px` }}
               whileHover={!isLocked ? { scale: 1.15 } : {}}
               initial={{ scale: 0 }}
               whileInView={{ scale: 1 }}
@@ -291,7 +332,7 @@ export default function MapPage() {
               ) : isCurrent ? (
                 <TurtleMascot expression="happy" size="sm" animate={false} className="scale-50" />
               ) : (
-                <LockIcon className="h-5 w-5 text-white/60" />
+                <LockIcon className="h-5 w-5 text-[#94A3B8]" />
               )}
             </motion.button>
           );

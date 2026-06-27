@@ -10,13 +10,13 @@
     "available": ["condition"],
     "locked": []
   },
-  "expected_code": "天气 = '晴天'\nif 天气 == '晴天':\n    print('去画太阳')\nelse:\n    print('画彩虹')",
+  "expected_code": "weather = '晴天'\nif weather == '晴天':\n    print('去画太阳')\nelse:\n    print('画彩虹')",
   "visual": {
     "type": "text_output",
     "expected_result": "输出：去画太阳",
     "config": { "canvas_size": [400, 300] }
   },
-  "hints": ["== 是用来比较两边是否一样，不是给变量赋值。", "else 是条件不成立时走的路线。"],
+  "hints": ["weather 是英文变量名，意思是天气；先把它和'晴天'比较。", "== 是用来比较两边是否一样，不是给变量赋值。", "else 是条件不成立时走的路线。"],
   "validation": {
     "must_contain": ["if", "==", "else", "print"],
     "run_test": true,
