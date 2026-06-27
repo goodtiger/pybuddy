@@ -42,6 +42,7 @@ function sendLocalSseReply(payload: z.infer<typeof TutorRequestSchema>, source: 
     lesson: payload.lesson,
     currentCode: payload.currentCode,
     currentError: payload.currentError,
+    inputAlreadyChecked: true,
   });
   return new Response(
     `${sseEncode(JSON.stringify({ text: localReply }))}event: done\n${sseEncode(JSON.stringify({ source }))}`,
@@ -217,6 +218,7 @@ export async function POST(request: Request) {
             lesson: parsed.data.lesson,
             currentCode: parsed.data.currentCode,
             currentError: parsed.data.currentError,
+            inputAlreadyChecked: true,
           }) }))));
           controller.enqueue(
             encoder.encode(`event: done\n${sseEncode(JSON.stringify({ source: 'local' }))}`),

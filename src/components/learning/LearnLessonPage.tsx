@@ -29,6 +29,55 @@ function getOutputText(output: string[]) {
   return output.join('').trim();
 }
 
+function LessonBriefCard({ lesson }: { lesson: Lesson }) {
+  return (
+    <Card className="surface-card-strong overflow-hidden p-0">
+      <div className="workspace-panel-header px-4 py-3">
+        <div className="flex items-center gap-3">
+          <MascotAvatar expression="happy" size="md" />
+          <div className="min-w-0">
+            <p className="text-[12px] font-quicksand font-bold uppercase text-[#2563EB]">今日任务</p>
+            <h1 className="mt-0.5 text-[22px] font-quicksand font-bold leading-tight text-[#111827]">
+              {lesson.title}
+            </h1>
+          </div>
+        </div>
+      </div>
+      <div className="p-4">
+        <p className="text-[15px] leading-6 text-[#374151]">{lesson.story}</p>
+        <div className="mt-4 space-y-2">
+          {lesson.objectives.map((objective) => (
+            <div
+              key={objective}
+              className="flex items-start gap-2 rounded-[12px] border border-[#BFDBFE]/80 bg-[#EFF6FF] px-3 py-2 text-[14px] leading-5 text-[#1F2937]"
+            >
+              <span className="mt-1 h-2.5 w-2.5 shrink-0 rounded-full bg-[#16A34A] shadow-[0_0_0_4px_rgba(22,163,74,0.12)]" />
+              <span>{objective}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+    </Card>
+  );
+}
+
+function HintCard({ hint, onNextHint }: { hint: string; onNextHint: () => void }) {
+  return (
+    <Card className="overflow-hidden border border-[#BFDBFE] bg-[#F8FBFF] p-0">
+      <div className="flex items-center justify-between gap-3 border-b border-[#DBEAFE] px-4 py-3">
+        <p className="text-[14px] font-quicksand font-bold text-[#2563EB]">小提示</p>
+        <button
+          onClick={onNextHint}
+          className="rounded-full px-3 py-1 text-[13px] font-quicksand font-bold text-[#15803D] transition-colors hover:bg-[#DCFCE7]"
+        >
+          换一个
+        </button>
+      </div>
+      <p className="min-h-[58px] px-4 py-3 text-[14px] leading-6 text-[#374151]">{hint}</p>
+    </Card>
+  );
+}
+
 function TextOutputPanel({
   output,
   expectedResult,
@@ -40,24 +89,22 @@ function TextOutputPanel({
 }) {
   return (
     <div className="flex h-full min-h-[360px] flex-col">
-      <div className="mb-3 flex items-center justify-between">
-        <span className="text-[14px] font-quicksand font-bold text-[#3B82F6]">输出舞台</span>
-        <span className="rounded-full bg-[#DBEAFE] px-3 py-1 text-[12px] font-quicksand font-bold text-[#2563EB]">
+      <div className="workspace-panel-header flex items-center justify-between px-4 py-3">
+        <span className="text-[14px] font-quicksand font-bold text-[#2563EB]">输出舞台</span>
+        <span className="rounded-full bg-[#DBEAFE] px-3 py-1 text-[12px] font-quicksand font-bold text-[#1D4ED8]">
           print
         </span>
       </div>
-      <div className="flex flex-1 flex-col justify-center rounded-[18px] border-2 border-[#DBEAFE] bg-gradient-to-b from-white to-[#EFF6FF] p-6 text-center">
+      <div className="flex flex-1 flex-col justify-center bg-[radial-gradient(circle_at_50%_0%,#E0F2FE_0,#F8FAFC_42%,#FFFFFF_100%)] p-6 text-center">
         <MascotAvatar expression={output ? 'celebrating' : 'happy'} size="xl" />
-        <div className="mx-auto mt-5 w-full max-w-xl rounded-[16px] bg-[#111827] p-5 text-left shadow-[0_8px_20px_rgba(17,24,39,0.2)]">
-          <div className="mb-3 flex items-center gap-1.5">
+        <div className="mx-auto mt-5 w-full max-w-xl overflow-hidden rounded-[16px] bg-[#111827] text-left shadow-[0_16px_34px_rgba(17,24,39,0.22)]">
+          <div className="mb-3 flex items-center gap-1.5 px-5 pt-4">
             <span className="h-2.5 w-2.5 rounded-full bg-[#EF4444]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
             <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
             <span className="ml-2 text-[12px] text-white/60">Python 输出</span>
           </div>
-          <pre className="min-h-[96px] whitespace-pre-wrap font-code text-[20px] leading-8 text-green-300">
-            {isRunning ? 'Python 正在思考...' : output || '运行代码后，print 的结果会出现在这里。'}
-          </pre>
+          <pre className="min-h-[96px] whitespace-pre-wrap px-5 pb-5 font-code text-[20px] leading-8 text-green-300">{isRunning ? 'Python 正在思考...' : output || '运行代码后，print 的结果会出现在这里。'}</pre>
         </div>
         <p className="mt-4 text-[14px] text-[#6B7280]">{expectedResult}</p>
       </div>
@@ -248,103 +295,58 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
   }
 
   return (
-    <div className="min-h-screen bg-[#F2F5F8]">
-      <header className="sticky top-0 z-30 bg-[#3B82F6] px-4 py-3 shadow-sm">
-        <div className="mx-auto flex max-w-[1500px] flex-wrap items-center justify-between gap-3">
-          <button onClick={() => router.push('/map')} className="flex items-center gap-2 text-white">
+    <div className="app-workspace-bg min-h-screen pb-20 lg:pb-0">
+      <header className="sticky top-0 z-30 border-b border-white/30 bg-[#2563EB]/95 px-4 py-3 shadow-[0_10px_30px_rgba(37,99,235,0.18)] backdrop-blur-md">
+        <div className="mx-auto flex max-w-[1560px] flex-wrap items-center justify-between gap-3">
+          <button
+            onClick={() => router.push('/map')}
+            className="flex items-center gap-2 rounded-full px-2 py-1 text-white transition-colors hover:bg-white/10 focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-white/30"
+          >
             <MascotAvatar expression="happy" size="sm" />
             <span className="text-[18px] font-quicksand font-bold">PyBuddy</span>
           </button>
-          <div className="min-w-0 flex-1 text-center">
-            <p className="truncate text-[16px] font-quicksand font-bold text-white">
+          <div className="hidden min-w-0 flex-1 text-center sm:block">
+            <p className="truncate text-[16px] font-quicksand font-bold text-white drop-shadow-sm">
               Level {currentLesson.level}: {currentLesson.title}
             </p>
             <p className="text-[12px] text-white/80">{currentLesson.phase === 'block' ? '积木模式' : '代码模式'}</p>
           </div>
           <div className="flex items-center gap-2">
-            <span className="rounded-full bg-white/90 px-3 py-1 text-[14px] font-quicksand font-bold text-[#3B82F6]">
+            <span className="rounded-full bg-white px-3 py-1 text-[14px] font-quicksand font-bold text-[#2563EB] shadow-sm">
               {progressLabel}
             </span>
-            <span className="rounded-full bg-[#F59E0B] px-3 py-1 text-[14px] font-quicksand font-bold text-white">
+            <span className="rounded-full bg-[#F59E0B] px-3 py-1 text-[14px] font-quicksand font-bold text-white shadow-sm">
               {totalStars} 星
             </span>
           </div>
         </div>
       </header>
 
-      <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-4 p-4 md:grid-cols-[300px_minmax(0,1fr)] xl:grid-cols-[320px_minmax(520px,1fr)_390px]">
-        <section className="hidden flex-col gap-4 md:sticky md:top-[82px] md:flex md:self-start">
-          <Card className="border-2 border-primary-container p-4 shadow-[0_8px_24px_rgba(59,130,246,0.08)]">
-            <div className="flex items-start gap-3">
-              <MascotAvatar expression="happy" size="md" />
-              <div>
-                <p className="text-[12px] font-quicksand font-bold uppercase tracking-wide text-[#3B82F6]">
-                  今日任务
-                </p>
-                <h1 className="mt-1 text-[24px] font-quicksand font-bold text-[#1F2937]">{currentLesson.title}</h1>
-                <p className="mt-2 text-[15px] text-[#374151]">{currentLesson.story}</p>
-              </div>
-            </div>
-            <div className="mt-4 space-y-2">
-              {currentLesson.objectives.map((objective) => (
-                <div key={objective} className="flex items-center gap-2 rounded-[10px] bg-[#DBEAFE]/70 px-3 py-2 text-[14px] text-[#1F2937]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
-                  {objective}
-                </div>
-              ))}
-            </div>
-          </Card>
+      <main className="mx-auto grid max-w-[1680px] grid-cols-1 gap-5 p-4 md:grid-cols-[300px_minmax(0,1fr)] md:p-5 xl:grid-cols-[320px_minmax(520px,1fr)_390px]">
+        <section className="hidden flex-col gap-4 md:sticky md:top-[88px] md:flex md:self-start">
+          <LessonBriefCard lesson={currentLesson} />
 
           <ConceptIntroCard lesson={currentLesson} />
 
-          <Card className="border-2 border-[#DBEAFE] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">小提示</p>
-              <button onClick={nextHint} className="text-[13px] font-quicksand font-bold text-[#16A34A]">
-                换一个
-              </button>
-            </div>
-            <p className="mt-2 min-h-[48px] text-[14px] text-[#374151]">
-              {hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'}
-            </p>
-          </Card>
+          <HintCard hint={hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'} onNextHint={nextHint} />
         </section>
 
         <section className="flex flex-col gap-4 md:hidden">
-          <Card className="border-2 border-primary-container p-4 shadow-[0_8px_24px_rgba(59,130,246,0.08)]">
-            <div className="flex items-start gap-3">
-              <MascotAvatar expression="happy" size="md" />
-              <div>
-                <p className="text-[12px] font-quicksand font-bold uppercase tracking-wide text-[#3B82F6]">
-                  今日任务
-                </p>
-                <h1 className="mt-1 text-[24px] font-quicksand font-bold text-[#1F2937]">{currentLesson.title}</h1>
-                <p className="mt-2 text-[15px] text-[#374151]">{currentLesson.story}</p>
-              </div>
-            </div>
-            <div className="mt-4 space-y-2">
-              {currentLesson.objectives.map((objective) => (
-                <div key={objective} className="flex items-center gap-2 rounded-[10px] bg-[#DBEAFE]/70 px-3 py-2 text-[14px] text-[#1F2937]">
-                  <span className="h-2.5 w-2.5 rounded-full bg-[#16A34A]" />
-                  {objective}
-                </div>
-              ))}
-            </div>
-          </Card>
+          <LessonBriefCard lesson={currentLesson} />
         </section>
 
         <section className="flex min-h-[calc(100vh-92px)] flex-col gap-4">
-          <Card className="flex min-h-[430px] flex-[1.2] flex-col border-2 border-primary-container p-3 shadow-[0_10px_28px_rgba(59,130,246,0.1)] md:min-h-[520px]">
-            <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
+          <Card className="surface-card-strong flex min-h-[430px] flex-[1.2] flex-col overflow-hidden p-0 md:min-h-[520px]">
+            <div className="workspace-panel-header flex flex-wrap items-center justify-between gap-2 px-4 py-3">
               <div>
-                <p className="text-[15px] font-quicksand font-bold text-[#3B82F6]">拖拽积木区</p>
+                <p className="text-[15px] font-quicksand font-bold text-[#2563EB]">拖拽积木区</p>
                 <p className="text-[12px] text-[#6B7280]">把积木拖到白色工作区，右侧 Python 会同步更新。</p>
               </div>
               <span className="rounded-full bg-[#DBEAFE] px-3 py-1 text-[12px] font-quicksand font-bold text-[#2563EB]">
                 Blockly
               </span>
             </div>
-            <div className="min-h-0 flex-1">
+            <div className="min-h-0 flex-1 p-3">
               <BlockEditor key={`${currentLesson.id}-${editorResetKey}`} showPreview={false} />
             </div>
           </Card>
@@ -352,20 +354,10 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
           <div className="flex flex-col gap-4 md:hidden">
             <ConceptIntroCard lesson={currentLesson} />
 
-            <Card className="border-2 border-[#DBEAFE] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">小提示</p>
-                <button onClick={nextHint} className="text-[13px] font-quicksand font-bold text-[#16A34A]">
-                  换一个
-                </button>
-              </div>
-              <p className="mt-2 min-h-[48px] text-[14px] text-[#374151]">
-                {hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'}
-              </p>
-            </Card>
+            <HintCard hint={hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'} onNextHint={nextHint} />
           </div>
 
-          <Card className="flex min-h-[300px] flex-col border-2 border-primary-container p-4">
+          <Card className="surface-card-strong flex min-h-[300px] flex-col overflow-hidden p-0">
             {currentLesson.visual.type === 'text_output' ? (
               <TextOutputPanel
                 output={outputText}
@@ -377,47 +369,49 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
             )}
           </Card>
 
-          <Card className="border-2 border-[#E5E7EB] p-4 shadow-[0_8px_20px_rgba(31,41,55,0.04)]">
-            <div className="flex flex-wrap items-center justify-between gap-3">
+          <Card className="overflow-hidden p-0">
+            <div className="workspace-panel-header flex flex-wrap items-center justify-between gap-3 px-4 py-3">
               <div>
-                <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">运行输出</p>
+                <p className="text-[14px] font-quicksand font-bold text-[#2563EB]">运行输出</p>
                 <p className="text-[12px] text-[#6B7280]">print 的结果和过关提示会显示在这里。</p>
               </div>
               {skulptError && <span className="text-[13px] text-[#EF4444]">{skulptError}</span>}
             </div>
 
-            <pre className="mt-3 min-h-[84px] whitespace-pre-wrap rounded-[12px] bg-[#111827] p-3 font-code text-[14px] text-green-300">
-              {lastResult?.error ? lastResult.error : outputText || '还没有输出。运行代码后看看 Python 说了什么。'}
-            </pre>
+            <div className="p-4">
+              <pre className="min-h-[84px] whitespace-pre-wrap rounded-[14px] border border-white/10 bg-[#0F172A] p-4 font-code text-[14px] leading-6 text-[#86EFAC] shadow-inner">
+                {lastResult?.error ? lastResult.error : outputText || '还没有输出。运行代码后看看 Python 说了什么。'}
+              </pre>
 
-            {validation && (
-              <div
-                className={`mt-3 rounded-[12px] border-2 p-3 text-[15px] font-quicksand font-bold ${
-                  validation.passed
-                    ? 'border-[#22C55E] bg-green-50 text-[#166534]'
-                    : 'border-[#F59E0B] bg-amber-50 text-[#92400E]'
-                }`}
-              >
-                {validation.message}
-              </div>
-            )}
-            {lessonCompleted && (
-              <div className="mt-3 flex flex-col gap-3 rounded-[14px] border-2 border-[#22C55E] bg-green-50 p-3 sm:flex-row sm:items-center sm:justify-between">
-                <div>
-                  <p className="text-[15px] font-quicksand font-bold text-[#166534]">输出已经保留在这里，可以先检查结果。</p>
-                  <p className="text-[13px] text-[#4B5563]">确认作品没问题后，再进入完成页或下一课。</p>
+              {validation && (
+                <div
+                  className={`mt-3 rounded-[14px] border p-3 text-[15px] font-quicksand font-bold ${
+                    validation.passed
+                      ? 'border-[#86EFAC] bg-[#F0FDF4] text-[#166534]'
+                      : 'border-[#FCD34D] bg-[#FFFBEB] text-[#92400E]'
+                  }`}
+                >
+                  {validation.message}
                 </div>
-                <Button variant="secondary" onClick={() => setShowCelebration(true)}>
-                  完成这课
-                </Button>
-              </div>
-            )}
+              )}
+              {lessonCompleted && (
+                <div className="mt-3 flex flex-col gap-3 rounded-[16px] border border-[#86EFAC] bg-[#F0FDF4] p-3 sm:flex-row sm:items-center sm:justify-between">
+                  <div>
+                    <p className="text-[15px] font-quicksand font-bold text-[#166534]">输出已经保留在这里，可以先检查结果。</p>
+                    <p className="text-[13px] text-[#4B5563]">确认作品没问题后，再进入完成页或下一课。</p>
+                  </div>
+                  <Button variant="secondary" onClick={() => setShowCelebration(true)}>
+                    完成这课
+                  </Button>
+                </div>
+              )}
+            </div>
           </Card>
         </section>
 
-        <aside className="flex flex-col gap-4 md:col-start-2 xl:col-start-auto xl:sticky xl:top-[82px] xl:self-start">
-          <Card className="overflow-hidden border-2 border-[#111827]/10 p-0 shadow-[0_10px_28px_rgba(17,24,39,0.08)]">
-            <div className="flex items-center gap-1.5 bg-[#2D2D2D] px-3 py-2">
+        <aside className="flex flex-col gap-4 md:col-start-2 xl:col-start-auto xl:sticky xl:top-[88px] xl:self-start">
+          <Card className="overflow-hidden border border-[#111827]/10 bg-[#111827] p-0 shadow-[0_18px_44px_rgba(15,23,42,0.18)]">
+            <div className="flex items-center gap-1.5 border-b border-white/10 bg-[#20242D] px-3 py-2">
               <span className="h-2.5 w-2.5 rounded-full bg-[#EF4444]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#F59E0B]" />
               <span className="h-2.5 w-2.5 rounded-full bg-[#22C55E]" />
@@ -429,10 +423,10 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
                 填入示例
               </button>
             </div>
-            <div className="grid min-h-[300px] grid-cols-[3rem_1fr] bg-[#1E1E1E]">
+            <div className="grid min-h-[300px] grid-cols-[3rem_1fr] bg-[#111827]">
               <div
                 aria-hidden="true"
-                className="select-none border-r border-white/10 bg-[#252526] px-3 py-4 text-right font-code text-[13px] leading-6 text-white/35"
+                className="select-none border-r border-white/10 bg-[#1F2937] px-3 py-4 text-right font-code text-[13px] leading-6 text-white/35"
               >
                 {(pythonCode || '\n').split('\n').map((_, index) => (
                   <div key={index}>{index + 1}</div>
@@ -444,7 +438,7 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
                 onChange={(event) => setPythonCode(event.target.value)}
                 placeholder="# 从左边拖一个积木开始，也可以直接在这里输入 Python"
                 spellCheck={false}
-                className="min-h-[300px] resize-y bg-[#1E1E1E] px-4 py-4 font-code text-[13px] leading-6 text-[#D4D4D4] outline-none placeholder:text-white/35 focus:bg-[#1B1B1B]"
+                className="min-h-[300px] resize-y bg-[#111827] px-4 py-4 font-code text-[13px] leading-6 text-[#D4D4D4] outline-none placeholder:text-white/35 focus:bg-[#0F172A]"
               />
             </div>
           </Card>
@@ -468,49 +462,51 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
             </Button>
           </div>
 
-          <Card className="flex flex-1 flex-col border-2 border-[#E5E7EB] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">AI 小老师</p>
-              <span className="text-[12px] text-[#6B7280]">剩余 {aiDailyQuota}</span>
+          <Card className="flex flex-1 flex-col overflow-hidden p-0">
+            <div className="workspace-panel-header flex items-center justify-between gap-3 px-4 py-3">
+              <p className="text-[14px] font-quicksand font-bold text-[#2563EB]">AI 小老师</p>
+              <span className="rounded-full bg-[#EFF6FF] px-3 py-1 text-[12px] text-[#2563EB]">剩余 {aiDailyQuota}</span>
             </div>
-            <div className="mt-3 flex max-h-56 flex-1 flex-col gap-2 overflow-auto rounded-[12px] bg-[#F9FAFB] p-3">
-              {aiMessages.length === 0 ? (
-                <p className="text-[13px] text-[#6B7280]">卡住时可以问一句，例如&apos;为什么没有画出来？&apos;</p>
-              ) : (
-                aiMessages.map((message, index) => (
-                  <div
-                    key={`${message.timestamp.toString()}-${index}`}
-                    className={`rounded-[12px] px-3 py-2 text-[13px] ${
-                      message.role === 'user'
-                        ? 'self-end bg-[#3B82F6] text-white'
-                        : 'self-start bg-white text-[#374151] shadow-sm'
-                    }`}
-                  >
-                    {message.content}
+            <div className="p-4">
+              <div className="flex max-h-56 flex-1 flex-col gap-2 overflow-auto rounded-[14px] border border-[#E5E7EB] bg-[#F8FAFC] p-3">
+                {aiMessages.length === 0 ? (
+                  <p className="text-[13px] text-[#6B7280]">卡住时可以问一句，例如&apos;为什么没有画出来？&apos;</p>
+                ) : (
+                  aiMessages.map((message, index) => (
+                    <div
+                      key={`${message.timestamp.toString()}-${index}`}
+                      className={`rounded-[12px] px-3 py-2 text-[13px] ${
+                        message.role === 'user'
+                          ? 'self-end bg-[#3B82F6] text-white'
+                          : 'self-start bg-white text-[#374151] shadow-sm'
+                      }`}
+                    >
+                      {message.content}
+                    </div>
+                  ))
+                )}
+                {streamingReply && (
+                  <div className="self-start rounded-[12px] bg-white px-3 py-2 text-[13px] text-[#374151] shadow-sm">
+                    {streamingReply}
+                    <span className="ml-0.5 inline-block animate-pulse text-[#3B82F6]">▌</span>
                   </div>
-                ))
-              )}
-              {streamingReply && (
-                <div className="self-start rounded-[12px] bg-white px-3 py-2 text-[13px] text-[#374151] shadow-sm">
-                  {streamingReply}
-                  <span className="ml-0.5 inline-block animate-pulse text-[#3B82F6]">▌</span>
-                </div>
-              )}
-              {tutorLoading && !streamingReply && <p className="text-[13px] text-[#6B7280]">小老师正在想...</p>}
-            </div>
-            <div className="mt-3 flex gap-2">
-              <input
-                value={tutorInput}
-                onChange={(event) => setTutorInput(event.target.value)}
-                onKeyDown={(event) => {
-                  if (event.key === 'Enter') handleAskTutor();
-                }}
-                className="min-w-0 flex-1 rounded-[12px] border-2 border-[#E5E7EB] px-3 py-2 text-[14px] outline-none focus:border-[#3B82F6]"
-                placeholder="问小老师..."
-              />
-              <Button disabled={tutorLoading || aiDailyQuota <= 0 || !tutorInput.trim()} onClick={handleAskTutor}>
-                发送
-              </Button>
+                )}
+                {tutorLoading && !streamingReply && <p className="text-[13px] text-[#6B7280]">小老师正在想...</p>}
+              </div>
+              <div className="mt-3 flex gap-2">
+                <input
+                  value={tutorInput}
+                  onChange={(event) => setTutorInput(event.target.value)}
+                  onKeyDown={(event) => {
+                    if (event.key === 'Enter') handleAskTutor();
+                  }}
+                  className="min-w-0 flex-1 rounded-[14px] border border-[#CBD5E1] px-3 py-2 text-[14px] outline-none transition-colors focus:border-[#3B82F6] focus:ring-4 focus:ring-[#DBEAFE]"
+                  placeholder="问小老师..."
+                />
+                <Button disabled={tutorLoading || aiDailyQuota <= 0 || !tutorInput.trim()} onClick={handleAskTutor}>
+                  发送
+                </Button>
+              </div>
             </div>
           </Card>
         </aside>

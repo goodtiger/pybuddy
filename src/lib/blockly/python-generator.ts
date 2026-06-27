@@ -35,7 +35,7 @@ export function setupPythonGenerator() {
     return `score = ${score}\nif score >= ${target}:\n  print('通过')\nelse:\n  print('继续练习')\n`;
   };
   pythonGenerator.forBlock['if_else_print'] = (block) => {
-    const name = String(block.getFieldValue('NAME') || '天气').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
+    const name = String(block.getFieldValue('NAME') || 'weather').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const value = String(block.getFieldValue('VALUE') || '晴天').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const yes = String(block.getFieldValue('YES') || '去画太阳').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
     const no = String(block.getFieldValue('NO') || '画彩虹').replace(/\\/g, '\\\\').replace(/'/g, "\\'");
