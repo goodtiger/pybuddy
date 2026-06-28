@@ -2,10 +2,11 @@
 
 PyBuddy 是一个面向儿童的 Python 启蒙学习应用。孩子可以通过拖拽 Blockly 积木生成 Python 代码，运行后在页面里看到文字输出或小海龟绘图效果；家长可以查看学习进度和作品记录。
 
-项目当前包含 2 个学习阶段、27 节课程：
+项目当前包含 3 个学习阶段、42 节课程：
 
 - Level 1：积木启蒙岛，共 15 节，覆盖 `print`、变量、四则计算和基础 turtle 绘图。
 - Level 2：判断小游戏岛，共 12 节，覆盖条件判断、随机数、列表、循环和函数组合。
+- Level 3：Python 魔法岛，共 15 节，覆盖 `while`、`input`、字典、f-string、函数和综合创作项目。
 
 ## 功能亮点
 
@@ -162,6 +163,7 @@ http://localhost:3000
 - `/map`：课程地图
 - `/learn/lesson_001`：Level 1 第一课
 - `/learn/level-2/lesson_001`：Level 2 第一课
+- `/learn/level-3/lesson_001`：Level 3 第一课
 - `/register`：创建或切换孩子档案
 - `/parent`：家长面板
 - `/profile`：成就和作品页
@@ -209,6 +211,7 @@ npm run verify
 ```text
 public/courses/level-1
 public/courses/level-2
+public/courses/level-3
 ```
 
 每节课是一个 JSON 文件，例如 `lesson_001.json`。课程包含：

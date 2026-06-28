@@ -27,6 +27,9 @@ npm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 
+# opencode / ultrawork session state
+.omo/
+
 # local env files
 .env*.local
 opencode.json

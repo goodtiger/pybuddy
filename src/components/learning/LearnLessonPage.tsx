@@ -1,32 +1,86 @@
 'use client';
 
 import { useEffect, useMemo, useState } from 'react';
+import dynamic from 'next/dynamic';
 import { useRouter } from 'next/navigation';
 import { motion } from 'framer-motion';
-import { BlockEditor } from '@/components/engines/BlockEditor';
+import { BlockEditorSkeleton } from '@/components/engines/BlockEditorSkeleton';
 import { TurtleCanvas } from '@/components/engines/TurtleCanvas';
 import { ConceptIntroCard } from '@/components/learning/ConceptIntroCard';
+import { DraftRecoveryBanner } from '@/components/learning/DraftRecoveryBanner';
+import { ReplayPlayer } from '@/components/learning/ReplayPlayer';
 import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MascotAvatar } from '@/components/ui/mascot-avatar';
 import { askTutor, askTutorStream } from '@/lib/ai-tutor/client';
 import { playError, playSuccess } from '@/lib/audio/sound-effects';
 import { validateLessonRun, type LessonValidationResult } from '@/lib/courses/lesson-validation';
+import { generateHint, calculateHintLevel, type GeneratedHint, type HintLevel } from '@/lib/courses/hint-generator';
 import { getLessonCountForLevel, getProgressLessonKey } from '@/lib/courses/course-constants';
 import { formatLessonId, getLearnPath } from '@/lib/courses/lesson-routing';
 import { skulptRunner } from '@/lib/runtime/skulpt-runner';
+import { useAutoSaveLessonDraft } from '@/hooks/useAutoSaveLessonDraft';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import { useSkulpt } from '@/hooks/useSkulpt';
 import { useLessonStore } from '@/store/lesson-store';
 import { useProgressStore } from '@/store/progress-store';
 import { useProjectStore } from '@/store/project-store';
+import { useErrorNotebookStore } from '@/store/error-notebook-store';
 import type { Lesson } from '@/types/lesson';
 
 interface LessonResponse {
   data?: Lesson;
 }
 
+type BlockEditorProps = {
+  readonly onCodeChange?: (code: string) => void;
+  readonly showPreview?: boolean;
+};
+
+const BlockEditor = dynamic<BlockEditorProps>(
+  () => import(/* webpackChunkName: 'blockly' */ '@/components/engines/BlockEditor').then((mod) => mod.BlockEditor),
+  {
+    ssr: false,
+    loading: () => <BlockEditorSkeleton />,
+  }
+);
+
 function getOutputText(output: string[]) {
   return output.join('').trim();
+}
+
+function extractErrorType(
+  validation: LessonValidationResult,
+  lesson: Lesson
+): string {
+  // Use semantic error types from AST validation if available
+  if (validation.semanticFailures && validation.semanticFailures.length > 0) {
+    const firstFailure = validation.semanticFailures[0];
+    return firstFailure.check.type;
+  }
+
+  // Fallback to generic error types based on validation result
+  if (validation.missingTokens.length > 0) {
+    return 'missing-token';
+  }
+
+  if (validation.blockedTokens.length > 0) {
+    return 'blocked-token';
+  }
+
+  if (lesson.validation.run_test && validation.message.includes('代码还没有跑通')) {
+    return 'syntax-error';
+  }
+
+  if (lesson.validation.visual_check === 'text_output' && validation.message.includes('还没有看到输出')) {
+    return 'missing-output';
+  }
+
+  if (lesson.validation.visual_check === 'turtle_canvas' && validation.message.includes('小海龟')) {
+    return 'turtle-missing-action';
+  }
+
+  return 'unknown-error';
 }
 
 function TextOutputPanel({
@@ -70,6 +124,7 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
   const { loaded: skulptLoaded, error: skulptError } = useSkulpt();
   const {
     currentLesson,
+    blockXml,
     pythonCode,
     isRunning,
     lastResult,
@@ -86,7 +141,7 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
     decrementAiQuota,
   } = useLessonStore();
   const { completeLesson, totalStars } = useProgressStore();
-  const { saveProject } = useProjectStore();
+  const { saveProject, saveReplay, replays } = useProjectStore();
   const [loadError, setLoadError] = useState<string | null>(null);
   const [validation, setValidation] = useState<LessonValidationResult | null>(null);
   const [showCelebration, setShowCelebration] = useState(false);
@@ -96,6 +151,13 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
   const [streamingReply, setStreamingReply] = useState('');
   const [savedProjectId, setSavedProjectId] = useState<string | null>(null);
   const [editorResetKey, setEditorResetKey] = useState(0);
+  const [showReplay, setShowReplay] = useState(false);
+  const { reduced } = useReducedMotion();
+  const [smartHint, setSmartHint] = useState<GeneratedHint | null>(null);
+  const [smartHintLevel, setSmartHintLevel] = useState<1 | 2 | 3>(1);
+  const [showSmartHint, setShowSmartHint] = useState(false);
+
+  useAutoSaveLessonDraft(currentLesson?.id, blockXml, pythonCode);
 
   useEffect(() => {
     let cancelled = false;
@@ -106,6 +168,10 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
       setShowCelebration(false);
       setLessonCompleted(false);
       setSavedProjectId(null);
+      setShowReplay(false);
+      setSmartHint(null);
+      setSmartHintLevel(1);
+      setShowSmartHint(false);
 
       try {
         const response = await fetch(`/api/v1/courses/${level}/lessons/${lessonId}`);
@@ -161,11 +227,32 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
         output: getOutputText(result.output),
         screenshot: result.canvasData,
       });
+      if ((result.turtleCommands?.length || 0) > 0) {
+        saveReplay(currentLesson.id, result.turtleCommands || [], result.canvasData);
+      }
       setSavedProjectId(saved.id);
       setLessonCompleted(true);
     } else {
       playError();
       setLessonCompleted(false);
+      
+      // Track error in error notebook
+      const errorType = extractErrorType(nextValidation, currentLesson);
+      const errorMessage = nextValidation.message;
+      useErrorNotebookStore.getState().addError(
+        currentLesson.id,
+        pythonCode,
+        errorType,
+        errorMessage
+      );
+      
+      // Generate smart hint based on validation result
+      const hint = generateHint(pythonCode, currentLesson, nextValidation);
+      if (hint) {
+        setSmartHint(hint);
+        setSmartHintLevel(hint.hintLevel);
+        setShowSmartHint(true);
+      }
     }
   };
 
@@ -207,7 +294,28 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
     setShowCelebration(false);
     setLessonCompleted(false);
     setSavedProjectId(null);
+    setShowReplay(false);
+    setSmartHint(null);
+    setSmartHintLevel(1);
+    setShowSmartHint(false);
     setEditorResetKey((value) => value + 1);
+  };
+
+  const handleAskForHint = () => {
+    if (!currentLesson || !validation) return;
+    const nextLevel = showSmartHint
+      ? calculateHintLevel(
+          smartHintLevel,
+          validation.semanticFailures?.map((failure) => failure.check),
+          validation.missingTokens
+        )
+      : (1 as HintLevel);
+    const nextHint = generateHint(pythonCode, currentLesson, validation, { requestedLevel: nextLevel });
+    if (nextHint) {
+      setSmartHint(nextHint);
+      setSmartHintLevel(nextHint.hintLevel);
+      setShowSmartHint(true);
+    }
   };
 
   const goNextLesson = () => {
@@ -295,19 +403,49 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
             </div>
           </Card>
 
-          <ConceptIntroCard lesson={currentLesson} />
+           <ConceptIntroCard lesson={currentLesson} />
 
-          <Card className="border-2 border-[#DBEAFE] p-4">
-            <div className="flex items-center justify-between gap-3">
-              <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">小提示</p>
-              <button onClick={nextHint} className="text-[13px] font-quicksand font-bold text-[#16A34A]">
-                换一个
-              </button>
-            </div>
-            <p className="mt-2 min-h-[48px] text-[14px] text-[#374151]">
-              {hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'}
-            </p>
-          </Card>
+           <Card className="border-2 border-[#DBEAFE] p-4">
+             <div className="flex items-center justify-between gap-3">
+               <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">小提示</p>
+               <div className="flex gap-2">
+                 <button onClick={nextHint} className="text-[13px] font-quicksand font-bold text-[#16A34A]">
+                   换一个
+                 </button>
+                 {smartHint && smartHint.hintLevel < 3 && (
+                   <button
+                     onClick={handleAskForHint}
+                     className="text-[13px] font-quicksand font-bold text-[#F97316]"
+                   >
+                     再具体一点
+                   </button>
+                 )}
+                 {!showSmartHint && (
+                   <button
+                     onClick={handleAskForHint}
+                     className="text-[13px] font-quicksand font-bold text-[#F59E0B]"
+                   >
+                     需要提示？
+                   </button>
+                 )}
+               </div>
+             </div>
+             <div className="mt-2 min-h-[48px]">
+               {showSmartHint && smartHint ? (
+                 <div className="rounded-[10px] bg-[#FFF7ED] p-3 text-[14px] text-[#9A3412]">
+                   <div className="mb-1 flex items-center gap-1 text-[12px] font-bold text-[#F97316]">
+                     <span>💡</span>
+                     <span>智能提示 (Level {smartHint.hintLevel})</span>
+                   </div>
+                   <p>{smartHint.hint}</p>
+                 </div>
+               ) : (
+                 <p className="text-[14px] text-[#374151]">
+                   {hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'}
+                 </p>
+               )}
+             </div>
+           </Card>
         </section>
 
         <section className="flex flex-col gap-4 md:hidden">
@@ -334,6 +472,8 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
         </section>
 
         <section className="flex min-h-[calc(100vh-92px)] flex-col gap-4">
+          <DraftRecoveryBanner lessonId={currentLesson.id} />
+
           <Card className="flex min-h-[430px] flex-[1.2] flex-col border-2 border-primary-container p-3 shadow-[0_10px_28px_rgba(59,130,246,0.1)] md:min-h-[520px]">
             <div className="mb-3 flex flex-wrap items-center justify-between gap-2 px-1">
               <div>
@@ -349,24 +489,56 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
             </div>
           </Card>
 
-          <div className="flex flex-col gap-4 md:hidden">
-            <ConceptIntroCard lesson={currentLesson} />
+           <div className="flex flex-col gap-4 md:hidden">
+             <ConceptIntroCard lesson={currentLesson} />
 
-            <Card className="border-2 border-[#DBEAFE] p-4">
-              <div className="flex items-center justify-between gap-3">
-                <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">小提示</p>
-                <button onClick={nextHint} className="text-[13px] font-quicksand font-bold text-[#16A34A]">
-                  换一个
-                </button>
-              </div>
-              <p className="mt-2 min-h-[48px] text-[14px] text-[#374151]">
-                {hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'}
-              </p>
-            </Card>
-          </div>
+             <Card className="border-2 border-[#DBEAFE] p-4">
+               <div className="flex items-center justify-between gap-3">
+                 <p className="text-[14px] font-quicksand font-bold text-[#3B82F6]">小提示</p>
+                 <div className="flex gap-2">
+                   <button onClick={nextHint} className="text-[13px] font-quicksand font-bold text-[#16A34A]">
+                     换一个
+                   </button>
+                   {smartHint && smartHint.hintLevel < 3 && (
+                     <button
+                       onClick={handleAskForHint}
+                       className="text-[13px] font-quicksand font-bold text-[#F97316]"
+                     >
+                       再具体一点
+                     </button>
+                   )}
+                   {!showSmartHint && (
+                     <button
+                       onClick={handleAskForHint}
+                       className="text-[13px] font-quicksand font-bold text-[#F59E0B]"
+                     >
+                       需要提示？
+                     </button>
+                   )}
+                 </div>
+               </div>
+               <div className="mt-2 min-h-[48px]">
+                 {showSmartHint && smartHint ? (
+                   <div className="rounded-[10px] bg-[#FFF7ED] p-3 text-[14px] text-[#9A3412]">
+                     <div className="mb-1 flex items-center gap-1 text-[12px] font-bold text-[#F97316]">
+                       <span>💡</span>
+                       <span>智能提示 (Level {smartHint.hintLevel})</span>
+                     </div>
+                     <p>{smartHint.hint}</p>
+                   </div>
+                 ) : (
+                   <p className="text-[14px] text-[#374151]">
+                     {hints[currentHintIndex] || '先拖一个最像任务目标的积木，再运行看看。'}
+                   </p>
+                 )}
+               </div>
+             </Card>
+           </div>
 
           <Card className="flex min-h-[300px] flex-col border-2 border-primary-container p-4">
-            {currentLesson.visual.type === 'text_output' ? (
+            {showReplay && replays[currentLesson.id] ? (
+              <ReplayPlayer commands={replays[currentLesson.id].commands} />
+            ) : currentLesson.visual.type === 'text_output' ? (
               <TextOutputPanel
                 output={outputText}
                 expectedResult={currentLesson.visual.expected_result}
@@ -407,9 +579,16 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
                   <p className="text-[15px] font-quicksand font-bold text-[#166534]">输出已经保留在这里，可以先检查结果。</p>
                   <p className="text-[13px] text-[#4B5563]">确认作品没问题后，再进入完成页或下一课。</p>
                 </div>
-                <Button variant="secondary" onClick={() => setShowCelebration(true)}>
-                  完成这课
-                </Button>
+                <div className="flex flex-wrap gap-2">
+                  {replays[currentLesson.id] && (
+                    <Button variant="ghost" onClick={() => setShowReplay((value) => !value)}>
+                      Replay last run
+                    </Button>
+                  )}
+                  <Button variant="secondary" onClick={() => setShowCelebration(true)}>
+                    完成这课
+                  </Button>
+                </div>
               </div>
             )}
           </Card>
@@ -519,8 +698,8 @@ export function LearnLessonPage({ lessonId, level = 1 }: { lessonId: string; lev
       {showCelebration && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6 backdrop-blur-sm">
           <motion.div
-            initial={{ scale: 0.92, opacity: 0, y: 20 }}
-            animate={{ scale: 1, opacity: 1, y: 0 }}
+            initial={reduced ? {} : { scale: 0.92, opacity: 0, y: 20 }}
+            animate={reduced ? {} : { scale: 1, opacity: 1, y: 0 }}
             className="w-full max-w-md rounded-[24px] bg-white p-6 text-center shadow-[0_24px_80px_rgba(0,0,0,0.25)]"
           >
             <MascotAvatar expression="celebrating" size="xl" />

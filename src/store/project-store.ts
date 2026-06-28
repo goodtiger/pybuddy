@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import { persist } from 'zustand/middleware';
 import { DEFAULT_USER_ID } from '@/store/progress-store';
+import type { TurtleCommand, TurtleReplay } from '@/types/runtime';
 
 export interface SavedProject {
   id: string;
@@ -19,14 +20,18 @@ export interface SavedProject {
 
 interface ProjectState {
   projects: SavedProject[];
+  replays: Record<string, TurtleReplay>;
   activeUserId: string;
   projectsByUser: Record<string, SavedProject[]>;
   selectUserProjects: (userId: string) => void;
   saveProject: (project: Omit<SavedProject, 'id' | 'userId' | 'createdAt' | 'approvedForSharing' | 'shareId' | 'sharedAt'>) => SavedProject;
+  saveReplay: (lessonId: string, commands: readonly TurtleCommand[], screenshot?: string | null) => void;
   toggleShareApproval: (id: string) => void;
   revokeShare: (id: string) => void;
   deleteProject: (id: string) => void;
 }
+
+const MAX_REPLAYS = 20;
 
 function createProjectId() {
   return `project_${Date.now()}_${Math.random().toString(36).slice(2, 7)}`;
@@ -40,6 +45,7 @@ export const useProjectStore = create<ProjectState>()(
   persist(
     (set, get) => ({
       projects: [],
+      replays: {},
       activeUserId: DEFAULT_USER_ID,
       projectsByUser: { [DEFAULT_USER_ID]: [] },
       selectUserProjects: (userId) =>
@@ -79,6 +85,24 @@ export const useProjectStore = create<ProjectState>()(
         }));
 
         return saved;
+      },
+      saveReplay: (lessonId, commands, screenshot) => {
+        if (commands.length === 0) return;
+
+        set((state) => {
+          const { [lessonId]: _previousReplay, ...otherReplays } = state.replays;
+
+          return {
+            replays: capReplays({
+              ...otherReplays,
+              [lessonId]: {
+                commands,
+                screenshot: screenshot || undefined,
+                timestamp: Date.now(),
+              },
+            }),
+          };
+        });
       },
       toggleShareApproval: (id) =>
         set((state) => {
@@ -120,7 +144,7 @@ export const useProjectStore = create<ProjectState>()(
     }),
     {
       name: 'pybuddy-projects',
-      version: 2,
+      version: 3,
       migrate: (persistedState) => {
         const state = persistedState as Partial<ProjectState> | undefined;
         const activeUserId = state?.activeUserId || DEFAULT_USER_ID;
@@ -135,6 +159,7 @@ export const useProjectStore = create<ProjectState>()(
         return {
           activeUserId,
           projects,
+          replays: capReplays(state?.replays || {}),
           projectsByUser: {
             ...projectsByUser,
             [activeUserId]: projects,
@@ -144,6 +169,10 @@ export const useProjectStore = create<ProjectState>()(
     }
   )
 );
+
+function capReplays(replays: Record<string, TurtleReplay>) {
+  return Object.fromEntries(Object.entries(replays).slice(-MAX_REPLAYS));
+}
 
 export function getLatestProjectForLesson(lessonId: string, level = 1) {
   return useProjectStore.getState().projects.find((project) => project.level === level && project.lessonId === lessonId) || null;

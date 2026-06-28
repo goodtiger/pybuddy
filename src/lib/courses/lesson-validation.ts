@@ -1,10 +1,12 @@
 import type { Lesson } from '@/types/lesson';
 import type { RunResult, TurtleRunSummary } from '@/types/runtime';
+import { parsePython, runSemanticChecks, type SemanticCheckResult } from './ast-validator';
 
 export interface LessonValidationResult {
   passed: boolean;
   missingTokens: string[];
   blockedTokens: string[];
+  semanticFailures?: SemanticCheckResult[];
   message: string;
   stars: number;
 }
@@ -70,6 +72,24 @@ export function validateLessonRun(
       message: `这节课暂时不能用 ${blockedTokens[0]}，换一种更简单的写法试试。`,
       stars: 1,
     };
+  }
+
+  const semanticChecks = lesson.validation.semantic_checks || [];
+  if (semanticChecks.length > 0) {
+    const semanticFailures = runSemanticChecks(parsePython(code), semanticChecks).filter(
+      (check) => !check.passed
+    );
+
+    if (semanticFailures.length > 0) {
+      return {
+        passed: false,
+        missingTokens,
+        blockedTokens,
+        semanticFailures,
+        message: '代码跑通了，但还没有用到这节课要练习的结构。先检查循环、判断或函数积木。',
+        stars: 1,
+      };
+    }
   }
 
   if (lesson.validation.visual_check === 'text_output' && result.output.join('').trim().length === 0) {

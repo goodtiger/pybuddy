@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from 'react';
 import { motion } from 'framer-motion';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 const TRIVIA = [
   { question: '你知道吗？', answer: 'Python 的名字其实来自 BBC 著名的喜剧团体 Monty Python，而不是蛇哦！创始人 Guido van Rossum 在创造它时希望能保持有趣和幽默。' },
@@ -14,6 +15,7 @@ export default function LoadingPage() {
   const [progress, setProgress] = useState(0);
   const [triviaIndex, setTriviaIndex] = useState(0);
   const [message, setMessage] = useState('正在准备你的代码世界...');
+  const { reduced } = useReducedMotion();
 
   useEffect(() => {
     const interval = setInterval(() => {
@@ -54,8 +56,8 @@ export default function LoadingPage() {
         {/* Speech bubble */}
         <motion.div
           className="speech-bubble text-center"
-          initial={{ y: 10, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
+          initial={reduced ? {} : { y: 10, opacity: 0 }}
+          animate={reduced ? {} : { y: 0, opacity: 1 }}
         >
           <p className="text-[20px] font-quicksand font-bold text-[#1F2937]">{message}</p>
         </motion.div>
@@ -63,9 +65,9 @@ export default function LoadingPage() {
         {/* Percentage badge */}
         <motion.span
           className="rounded-full bg-[#F59E0B] px-3 py-1 text-[14px] font-quicksand font-bold text-[#1F2937]"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.2, type: 'spring' }}
+          initial={reduced ? {} : { scale: 0 }}
+          animate={reduced ? {} : { scale: 1 }}
+          transition={reduced ? {} : { delay: 0.2, type: 'spring' }}
         >
           {Math.round(progress)}%
         </motion.span>
@@ -73,8 +75,8 @@ export default function LoadingPage() {
         {/* Turtle character on pedestal */}
         <motion.div
           className="relative"
-          animate={{ y: [0, -4, 0] }}
-          transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}
+          animate={reduced ? {} : { y: [0, -4, 0] }}
+          transition={reduced ? {} : { duration: 2, repeat: Infinity, ease: 'easeInOut' }}
         >
           <div className="w-[140px] h-[140px] rounded-[16px] bg-white flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
             <span className="text-[80px] animate-turtle-wave">🐢</span>
@@ -93,9 +95,9 @@ export default function LoadingPage() {
         <motion.div
           key={triviaIndex}
           className="bg-white rounded-[20px] p-5 shadow-[0_4px_16px_rgba(0,0,0,0.06)] max-w-md w-full flex items-start gap-4"
-          initial={{ opacity: 0, y: 10 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.4 }}
+          initial={reduced ? {} : { opacity: 0, y: 10 }}
+          animate={reduced ? {} : { opacity: 1, y: 0 }}
+          transition={reduced ? {} : { duration: 0.4 }}
         >
           <div className="w-12 h-12 rounded-[12px] bg-[#DCFCE7] flex items-center justify-center flex-shrink-0">
             <span className="text-[24px]">💡</span>

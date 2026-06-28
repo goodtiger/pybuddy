@@ -2,6 +2,7 @@
 
 import { motion } from 'framer-motion';
 import Image from 'next/image';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 interface TurtleMascotProps {
   expression?: 'happy' | 'confused' | 'celebrating' | 'running' | 'default';
@@ -22,6 +23,8 @@ const imageMap: Record<string, string> = {
 export function TurtleMascot({ expression = 'happy', size = 'lg', className = '', animate = true }: TurtleMascotProps) {
   const pixelSize = sizeMap[size];
   const src = imageMap[expression] || imageMap.default;
+  const { reduced } = useReducedMotion();
+  const shouldAnimate = animate && !reduced;
   const image = (
     <Image
       src={src}
@@ -35,7 +38,7 @@ export function TurtleMascot({ expression = 'happy', size = 'lg', className = ''
 
   return (
     <div className={`relative ${className}`}>
-      {animate ? (
+      {shouldAnimate ? (
         <motion.div
           animate={{ y: [0, -4, 0] }}
           transition={{ duration: 2, repeat: Infinity, ease: 'easeInOut' }}

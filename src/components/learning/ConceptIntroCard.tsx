@@ -6,18 +6,20 @@ import { Button } from '@/components/ui/button';
 import { Card } from '@/components/ui/card';
 import { MascotAvatar } from '@/components/ui/mascot-avatar';
 import { getConceptVideoForLesson } from '@/lib/courses/concept-videos';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Lesson } from '@/types/lesson';
 
 export function ConceptIntroCard({ lesson }: { lesson: Lesson }) {
   const [expanded, setExpanded] = useState(false);
   const concept = getConceptVideoForLesson(lesson);
+  const { reduced } = useReducedMotion();
 
   return (
     <Card className="overflow-hidden border-2 border-[#FDE68A] bg-[#FFFBEB] p-0">
       <div className="flex items-start gap-3 p-4">
         <motion.div
-          animate={{ rotate: [-2, 2, -2], y: [0, -3, 0] }}
-          transition={{ duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
+          animate={reduced ? {} : { rotate: [-2, 2, -2], y: [0, -3, 0] }}
+          transition={reduced ? {} : { duration: 2.5, repeat: Infinity, ease: 'easeInOut' }}
           className="rounded-[18px] bg-white p-2 shadow-kid"
         >
           <MascotAvatar expression="happy" size="md" />
@@ -60,8 +62,8 @@ export function ConceptIntroCard({ lesson }: { lesson: Lesson }) {
             ) : (
               <div className="relative p-5">
                 <motion.div
-                  animate={{ x: ['0%', '12%', '0%'] }}
-                  transition={{ duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
+                  animate={reduced ? {} : { x: ['0%', '12%', '0%'] }}
+                  transition={reduced ? {} : { duration: 2.2, repeat: Infinity, ease: 'easeInOut' }}
                   className="text-[56px]"
                   role="img"
                   aria-label="cartoon concept"

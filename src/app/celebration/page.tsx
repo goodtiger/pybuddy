@@ -6,7 +6,9 @@ import { motion } from 'framer-motion';
 import { TurtleMascot } from '@/components/ui/turtle-mascot';
 import { StarIcon, CheckIcon } from '@/components/icons';
 import { useEffect, useRef } from 'react';
-import { LEVEL_1_LESSON_COUNT } from '@/lib/courses/course-constants';
+import { getLessonCountForLevel } from '@/lib/courses/course-constants';
+import { getLearnPath, formatLessonId } from '@/lib/courses/lesson-routing';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 const CONFETTI_COLORS = ['#FFEB3B', '#4CAF50', '#3B82F6', '#EF4444', '#F59E0B', '#E91E63'];
 
@@ -89,14 +91,16 @@ function Confetti() {
 
 export default function CelebrationPage() {
   const router = useRouter();
-  const { currentLesson, streakDays, totalStars } = useProgressStore();
+  const { currentLesson, currentLevel, streakDays, totalStars } = useProgressStore();
   const lessonNum = currentLesson || 1;
-  const hasNext = lessonNum < LEVEL_1_LESSON_COUNT;
-  const nextLessonId = `lesson_${String(lessonNum + 1).padStart(3, '0')}`;
+  const levelTotal = getLessonCountForLevel(currentLevel || 1);
+  const hasNext = lessonNum < levelTotal;
+  const nextLessonId = formatLessonId(lessonNum + 1);
+  const { reduced } = useReducedMotion();
 
   const handleNext = () => {
     if (hasNext) {
-      router.push(`/learn/${nextLessonId}`);
+      router.push(getLearnPath(currentLevel || 1, nextLessonId));
     } else {
       router.push('/map');
     }
@@ -111,9 +115,9 @@ export default function CelebrationPage() {
         {/* Capsule card */}
         <motion.div
           className="relative z-10 bg-white rounded-[9999px] px-12 py-12 shadow-[0_8px_32px_rgba(0,0,0,0.08)] max-w-md w-full text-center"
-          initial={{ scale: 0.8, opacity: 0 }}
-          animate={{ scale: 1, opacity: 1 }}
-          transition={{ type: 'spring', stiffness: 200, delay: 0.3 }}
+          initial={reduced ? {} : { scale: 0.8, opacity: 0 }}
+          animate={reduced ? {} : { scale: 1, opacity: 1 }}
+          transition={reduced ? {} : { type: 'spring', stiffness: 200, delay: 0.3 }}
         >
           {/* Star + label */}
           <div className="flex items-center justify-center gap-2 mb-6">
@@ -163,7 +167,7 @@ export default function CelebrationPage() {
           {/* Secondary actions */}
           <div className="flex gap-3 mt-3">
             <button
-              onClick={() => window.location.href = `/learn/lesson_${String(lessonNum).padStart(3, '0')}`}
+              onClick={() => { window.location.href = getLearnPath(currentLevel || 1, formatLessonId(lessonNum)); }}
               className="flex-1 rounded-full bg-[#3B82F6] py-2.5 text-[14px] font-quicksand font-bold text-white flex items-center justify-center gap-1"
             >
               🔄 回看一遍
@@ -194,7 +198,7 @@ export default function CelebrationPage() {
         <div className="flex flex-col items-center mt-8 mb-6">
           <div className="w-[80px] h-[80px] rounded-full bg-gradient-to-br from-amber-300 to-amber-500 flex items-center justify-center text-[48px] mb-3">😊</div>
           <p className="text-[16px] font-quicksand font-bold text-[#1F2937]">
-            {lessonNum}/{LEVEL_1_LESSON_COUNT} 课程
+            {lessonNum}/{levelTotal} 课程
           </p>
           <p className="text-[14px] text-[#6B7280] font-quicksand mt-1">🔥 连续 {streakDays} 天</p>
         </div>

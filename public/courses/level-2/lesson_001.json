@@ -21,6 +21,7 @@
     "must_contain": ["if", ">=", "else", "print"],
     "run_test": true,
     "visual_check": "text_output",
-    "output_contains": ["通过"]
+    "output_contains": ["通过"],
+    "semantic_checks": [{ "type": "has_if_statement" }]
   }
 }

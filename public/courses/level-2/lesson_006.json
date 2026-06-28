@@ -21,6 +21,10 @@
     "must_contain": ["def", "draw_square", "for", "range", "forward", "right"],
     "run_test": true,
     "visual_check": "turtle_canvas",
-    "turtle_actions": { "imported": true, "created": true, "min_movement": 1, "min_turns": 1, "min_repeats": 1 }
+    "turtle_actions": { "imported": true, "created": true, "min_movement": 1, "min_turns": 1, "min_repeats": 1 },
+    "semantic_checks": [
+      { "type": "has_function_def", "target": "draw_square" },
+      { "type": "has_function_call", "target": "draw_square" }
+    ]
   }
 }

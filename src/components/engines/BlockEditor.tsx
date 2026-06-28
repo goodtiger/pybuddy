@@ -63,7 +63,10 @@ export function BlockEditor({ onCodeChange, showPreview = true }: { onCodeChange
   const blocklyDiv = useRef<HTMLDivElement>(null);
   const workspaceRef = useRef<Blockly.WorkspaceSvg | null>(null);
   const onCodeChangeRef = useRef(onCodeChange);
+  const restoringWorkspaceRef = useRef(false);
+  const lastAppliedXmlRef = useRef('');
   const currentLesson = useLessonStore((s) => s.currentLesson);
+  const blockXml = useLessonStore((s) => s.blockXml);
   const pythonCode = useLessonStore((s) => s.pythonCode);
   const lessonId = currentLesson?.id;
   const availableBlocks = useMemo(() => currentLesson?.blocks?.available || [], [currentLesson?.blocks?.available]);
@@ -102,8 +105,11 @@ export function BlockEditor({ onCodeChange, showPreview = true }: { onCodeChange
     workspaceRef.current = workspace;
 
     workspace.addChangeListener((event: Blockly.Events.Abstract) => {
-      if (event.type === Blockly.Events.UI) return;
+      if (event.isUiEvent || restoringWorkspaceRef.current) return;
       const code = pythonGenerator.workspaceToCode(workspace);
+      const xml = Blockly.Xml.domToText(Blockly.Xml.workspaceToDom(workspace));
+      lastAppliedXmlRef.current = xml;
+      useLessonStore.getState().setBlocklyXml(xml);
       useLessonStore.getState().setPythonCode(code);
       onCodeChangeRef.current?.(code);
     });
@@ -113,6 +119,29 @@ export function BlockEditor({ onCodeChange, showPreview = true }: { onCodeChange
       workspaceRef.current = null;
     };
   }, [lessonId, availableBlocks]);
+
+  useEffect(() => {
+    const workspace = workspaceRef.current;
+    if (!workspace || !blockXml.trim() || lastAppliedXmlRef.current === blockXml) return;
+
+    try {
+      restoringWorkspaceRef.current = true;
+      workspace.clear();
+      Blockly.Xml.domToWorkspace(Blockly.utils.xml.textToDom(blockXml), workspace);
+      const code = pythonGenerator.workspaceToCode(workspace);
+      lastAppliedXmlRef.current = blockXml;
+      useLessonStore.getState().setPythonCode(code);
+      onCodeChangeRef.current?.(code);
+    } catch (error) {
+      if (error instanceof Error) {
+        useLessonStore.getState().setBlocklyXml('');
+        return;
+      }
+      throw error;
+    } finally {
+      restoringWorkspaceRef.current = false;
+    }
+  }, [blockXml]);
 
   return (
     <div className="flex flex-col gap-2 h-full">

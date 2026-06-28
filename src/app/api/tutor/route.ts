@@ -1,34 +1,19 @@
 import { NextResponse } from 'next/server';
 import { z } from 'zod';
-import { checkTutorInput, generateTutorReply } from '@/lib/ai-tutor/safety-filter';
+import { generateTutorReply } from '@/lib/ai-tutor/local-replies';
+import { buildSocraticSystemPrompt, buildTutorContext, buildTutorPrompt } from '@/lib/ai-tutor/prompts';
+import { checkTutorInput, filterTutorOutput } from '@/lib/ai-tutor/safety-filter';
 import { checkRateLimit, estimateTokens, recordRequest } from '@/lib/ai-tutor/rate-limiter';
-import { LessonSchema } from '@/lib/courses/lesson-schema';
+import { TutorRequestSchema, TutorResponseSchema } from '@/lib/ai-tutor/schemas';
 
 export const runtime = 'nodejs';
-
-const TutorRequestSchema = z.object({
-  message: z.string().min(1).max(240),
-  lesson: LessonSchema,
-  currentCode: z.string().max(4000),
-  currentError: z.string().nullable().optional(),
-  history: z
-    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(500) }))
-    .max(10)
-    .optional(),
-});
 
 const AI_BASE_URL =
   process.env.AI_BASE_URL || 'https://api.openai.com/v1';
 
-const systemPrompt = [
-  '你是 PyBuddy 的儿童 Python 导师，服务对象是 6-12 岁孩子。',
-  '只回答当前课程相关的 Python、Blockly、turtle、调试问题。',
-  '不要直接给完整答案；给一个小提示、下一步或反问，引导孩子自己完成。',
-  '使用简短中文，语气温和，每次不超过 80 个汉字。',
-].join('\n');
-
 function buildOpenaiRequestBody(
   model: string,
+  systemPrompt: string,
   contextContent: string,
   historyMessages: Array<{ role: string; content: string }>,
   userMessage: string,
@@ -46,6 +31,7 @@ function buildOpenaiRequestBody(
 
 function buildChatCompletionsRequestBody(
   model: string,
+  systemPrompt: string,
   contextContent: string,
   historyMessages: Array<{ role: string; content: string }>,
   userMessage: string,
@@ -104,14 +90,40 @@ function localReply(payload: z.infer<typeof TutorRequestSchema>) {
     lesson: payload.lesson,
     currentCode: payload.currentCode,
     currentError: payload.currentError,
+    attempts: payload.attempts,
   });
 }
 
+function recordTutorRequest(identifier: string, message: string, reply: string): void {
+  recordRequest(identifier, estimateTokens(message) + estimateTokens(reply));
+}
+
+function localResponse(payload: z.infer<typeof TutorRequestSchema>, identifier: string) {
+  const reply = filterTutorOutput(localReply(payload));
+  recordTutorRequest(identifier, payload.message, reply);
+  return NextResponse.json({ reply, source: 'local' });
+}
+
 export async function POST(request: Request) {
-  const parsed = TutorRequestSchema.safeParse(await request.json().catch(() => null));
+  let reqBody: unknown;
+  try {
+    reqBody = await request.json();
+  } catch {
+    return NextResponse.json({ error: 'Invalid JSON in request body' }, { status: 400 });
+  }
+
+  const parsed = TutorRequestSchema.safeParse(reqBody);
 
   if (!parsed.success) {
-    return NextResponse.json({ error: 'Invalid tutor request' }, { status: 400 });
+    const errorDetails = parsed.error.issues.map((e) => ({
+      path: e.path.join('.'),
+      message: e.message,
+      code: e.code,
+    }));
+    return NextResponse.json(
+      { error: 'Invalid tutor request', details: errorDetails },
+      { status: 400 }
+    );
   }
 
   const safety = checkTutorInput(parsed.data.message);
@@ -133,17 +145,16 @@ export async function POST(request: Request) {
 
   const apiKey = process.env.OPENAI_API_KEY;
   if (!apiKey) {
-    return NextResponse.json({ reply: localReply(parsed.data), source: 'local' });
+    return localResponse(parsed.data, identifier);
   }
 
   try {
-    const contextContent = [
-      `课程：${parsed.data.lesson.title}`,
-      `目标：${parsed.data.lesson.objectives.join('；')}`,
-      `提示：${parsed.data.lesson.hints.join('；')}`,
-      `当前代码：\n${parsed.data.currentCode || '(空)'}`,
-      `当前错误：${parsed.data.currentError || '(无)'}`,
-    ].join('\n\n');
+    const lessonId = parsed.data.lessonId || parsed.data.lesson.id;
+    const { systemPrompt, fullPrompt } = buildTutorPrompt(
+      lessonId,
+      parsed.data.currentCode,
+      parsed.data.history
+    );
 
     const historyMessages = (parsed.data.history || []).map((msg) => ({
       role: msg.role === 'user' ? 'user' : 'model',
@@ -159,13 +170,15 @@ export async function POST(request: Request) {
     const requestBody = apiEndpoint === '/responses'
       ? buildOpenaiRequestBody(
           process.env.OPENAI_TUTOR_MODEL || 'gpt-4.1-mini',
-          contextContent,
+          systemPrompt,
+          fullPrompt,
           historyMessages,
           parsed.data.message,
         )
       : buildChatCompletionsRequestBody(
           process.env.OPENAI_TUTOR_MODEL || 'gpt-4.1-mini',
-          contextContent,
+          systemPrompt,
+          fullPrompt,
           historyMessages,
           parsed.data.message,
         );
@@ -180,21 +193,26 @@ export async function POST(request: Request) {
     });
 
     if (!response.ok) {
-      return NextResponse.json({ reply: localReply(parsed.data), source: 'local' });
+      return localResponse(parsed.data, identifier);
     }
 
     const data = await response.json();
-    const reply = extractResponseText(data);
+    const rawReply = extractResponseText(data);
+    const reply = rawReply ? filterTutorOutput(rawReply) : null;
 
-    const inputTokens = estimateTokens(parsed.data.message);
-    const outputTokens = reply ? estimateTokens(reply) : 0;
-    recordRequest(identifier, inputTokens + outputTokens);
+    const responseValidation = TutorResponseSchema.safeParse({ reply, source: 'openai' });
+    if (!responseValidation.success) {
+      return localResponse(parsed.data, identifier);
+    }
+
+    const validatedReply = responseValidation.data.reply;
+    recordTutorRequest(identifier, parsed.data.message, validatedReply);
 
     return NextResponse.json({
-      reply: reply || localReply(parsed.data),
-      source: reply ? 'openai' : 'local',
+      reply: validatedReply,
+      source: 'openai',
     });
   } catch {
-    return NextResponse.json({ reply: localReply(parsed.data), source: 'local' });
+    return localResponse(parsed.data, identifier);
   }
 }

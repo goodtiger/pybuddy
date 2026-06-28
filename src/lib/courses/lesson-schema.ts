@@ -3,6 +3,18 @@ import type { Lesson } from '@/types/lesson';
 
 export const PhaseSchema = z.enum(['block', 'hybrid', 'hint', 'code']);
 
+export const SemanticCheckSchema = z.object({
+  type: z.enum([
+    'has_for_loop',
+    'has_while_loop',
+    'has_function_def',
+    'has_if_statement',
+    'uses_variable',
+    'has_function_call',
+  ]),
+  target: z.string().min(1).optional(),
+});
+
 export const LessonSchema = z.object({
   id: z.string().min(1),
   level: z.number().int().positive(),
@@ -39,6 +51,7 @@ export const LessonSchema = z.object({
       min_repeats: z.number().int().nonnegative().optional(),
     }).optional(),
     output_contains: z.array(z.string()).optional(),
+    semantic_checks: z.array(SemanticCheckSchema).optional(),
   }),
   debug_mode: z.object({
     has_bug: z.boolean(),

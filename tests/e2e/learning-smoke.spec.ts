@@ -244,7 +244,7 @@ test.describe('PyBuddy learning smoke', () => {
   test('parent dashboard reflects real progress instead of demo numbers', async ({ page }) => {
     await page.goto('/parent');
 
-    await expect(page.getByText('0/27')).toHaveCount(2);
+    await expect(page.getByText('0/42')).toHaveCount(2);
     await expect(page.getByText('0 分钟', { exact: true })).toBeVisible();
     await expect(page.getByText('完成第一课后，这里会自动记录孩子学会的内容。')).toBeVisible();
     await expect(page.getByText('86%')).toHaveCount(0);
@@ -254,20 +254,31 @@ test.describe('PyBuddy learning smoke', () => {
         'pybuddy-progress',
         JSON.stringify({
           state: {
-            completedLessons: ['lesson_001'],
-            lessonStars: { lesson_001: 3 },
+            completedLessons: ['level_1:lesson_001'],
+            lessonStars: { 'level_1:lesson_001': 3 },
             currentLevel: 1,
             currentLesson: 2,
             streakDays: 1,
             totalStars: 3,
+            activeUserId: 'guest',
+            progressByUser: {
+              guest: {
+                completedLessons: ['level_1:lesson_001'],
+                lessonStars: { 'level_1:lesson_001': 3 },
+                currentLevel: 1,
+                currentLesson: 2,
+                streakDays: 1,
+                totalStars: 3,
+              },
+            },
           },
-          version: 1,
+          version: 2,
         })
       );
     });
     await page.reload();
 
-    await expect(page.getByText('1/27')).toHaveCount(2);
+    await expect(page.getByText('1/42')).toHaveCount(2);
     await expect(page.getByText('6 分钟', { exact: true })).toBeVisible();
     await expect(page.getByText('用 print 输出文字')).toBeVisible();
     await expect(page.getByText('20%')).toBeVisible();
@@ -325,13 +336,13 @@ test.describe('PyBuddy learning smoke', () => {
     await expect(page.getByRole('heading', { name: '太棒了！' })).toBeVisible();
   });
 
-  test('tutor accepts text output lesson payload and returns a local-safe reply', async ({ request }) => {
+  test('tutor accepts text output lesson payload and returns a local-safe reply', async ({ request }, testInfo) => {
     const lessonResponse = await request.get('/api/v1/courses/1/lessons/lesson_001');
     const lessonPayload = await lessonResponse.json();
 
     const tutorResponse = await request.post('/api/tutor', {
       data: {
-        message: '我不会写 print 怎么办？',
+        message: `我不会写 print 怎么办？${testInfo.project.name}`,
         lesson: lessonPayload.data,
         currentCode: '',
         currentError: null,
@@ -340,6 +351,6 @@ test.describe('PyBuddy learning smoke', () => {
 
     expect(tutorResponse.ok()).toBe(true);
     const tutorPayload = await tutorResponse.json();
-    expect(tutorPayload.reply).toContain('print');
+    expect(tutorPayload.reply).toContain('打印');
   });
 });

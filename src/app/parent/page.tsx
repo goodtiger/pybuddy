@@ -6,11 +6,17 @@ import { MascotAvatar } from '@/components/ui/mascot-avatar';
 import { ProgressBar } from '@/components/ui/progress-bar';
 import { Button } from '@/components/ui/button';
 import { getProjectShareUrl } from '@/lib/projects/share-url';
-import { TOTAL_LESSON_COUNT } from '@/lib/courses/course-constants';
+import { LEVEL_1_LESSON_COUNT, LEVEL_2_LESSON_COUNT, TOTAL_LESSON_COUNT } from '@/lib/courses/course-constants';
+import { getLearnPath } from '@/lib/courses/lesson-routing';
 import { useParentSettingsStore } from '@/store/parent-settings-store';
 import { useProgressStore } from '@/store/progress-store';
 import { useProjectStore } from '@/store/project-store';
 import { useUserStore } from '@/store/user-store';
+import { SkillRadarChart } from '@/components/learning/SkillRadarChart';
+import { calculateSkillScores } from '@/lib/courses/skill-analyzer';
+import { ErrorNotebook } from '@/components/learning/ErrorNotebook';
+import { recommendNextLesson } from '@/lib/courses/recommender';
+import { useErrorNotebookStore } from '@/store/error-notebook-store';
 
 const SKILL_MILESTONES = [
   { name: '序列', startLesson: 1, completeLesson: 5, color: 'bg-primary' },
@@ -43,6 +49,7 @@ export default function ParentDashboardPage() {
     setSubscription,
   } = useParentSettingsStore();
   const { projects, toggleShareApproval } = useProjectStore();
+  const { errors } = useErrorNotebookStore();
   const completedCount = completedLessons.length;
   const minutes = completedCount * 6;
   const learnedItems = LEARNED_MILESTONES.filter((item) => completedCount >= item.lesson);
@@ -54,6 +61,16 @@ export default function ParentDashboardPage() {
       value: Math.round((completedInSkill / span) * 100),
     };
   });
+  const skillRadarData = calculateSkillScores(completedLessons);
+  const recommendation = recommendNextLesson(completedLessons, skillRadarData, errors);
+  const milestoneMessage =
+    completedCount >= TOTAL_LESSON_COUNT
+      ? '所有课程已完成！'
+      : completedCount >= LEVEL_1_LESSON_COUNT + LEVEL_2_LESSON_COUNT
+        ? 'Level 2 全部完成！'
+        : completedCount >= LEVEL_1_LESSON_COUNT
+          ? 'Level 1 全部完成！'
+          : `推荐: ${recommendation.nextLessonId}`;
   const copyShareUrl = async (shareId: string) => {
     const url = getProjectShareUrl(shareId);
     await navigator.clipboard?.writeText(url);
@@ -105,6 +122,28 @@ export default function ParentDashboardPage() {
           </div>
         </Card>
 
+        <Card className="border-2 border-secondary bg-secondary/10 p-kid-md">
+          <p className="text-kid-sm font-heading font-bold text-secondary">下一节课推荐</p>
+          <div className="mt-4 rounded-kid-lg bg-secondary/5 p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-kid-base font-heading font-bold text-gray-900">
+                  {milestoneMessage}
+                </p>
+                <p className="mt-1 text-kid-sm text-gray-600">{recommendation.reason}</p>
+              </div>
+              <Button
+                variant="secondary"
+                onClick={() => {
+                  window.location.href = getLearnPath(recommendation.nextLessonLevel, recommendation.nextLessonId);
+                }}
+              >
+                开始学习
+              </Button>
+            </div>
+          </div>
+        </Card>
+
         <Card className="border-2 border-accent/70 bg-accent/20 p-kid-md">
           <p className="text-kid-sm font-heading font-bold text-gray-600">本周学会了</p>
           <div className="mt-4 space-y-3">
@@ -122,6 +161,13 @@ export default function ParentDashboardPage() {
           </div>
         </Card>
 
+        <Card className="border-2 border-primary-container p-kid-md">
+          <p className="text-kid-sm font-heading font-bold text-primary">错题本</p>
+          <div className="mt-4">
+            <ErrorNotebook />
+          </div>
+        </Card>
+
         <Card className="p-kid-md">
           <p className="text-kid-sm font-heading font-bold text-primary">技能掌握</p>
           <div className="mt-4 space-y-4">
@@ -136,6 +182,18 @@ export default function ParentDashboardPage() {
                 </div>
               </div>
             ))}
+          </div>
+        </Card>
+
+        <Card className="p-kid-md">
+          <p className="text-kid-sm font-heading font-bold text-primary">Python 技能雷达图</p>
+          <div className="mt-4">
+            <SkillRadarChart skills={Object.entries(skillRadarData).map(([name, score]) => ({
+              id: name.toLowerCase(),
+              name,
+              score,
+              description: '',
+            }))} />
           </div>
         </Card>
 

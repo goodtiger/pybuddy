@@ -1,4 +1,5 @@
 import { summarizeTurtleCode } from '@/lib/runtime/turtle-summary';
+import { parseCapturedTurtleOutput, withTurtleCapture } from '@/lib/runtime/turtle-capture';
 import type { RunResult } from '@/types/runtime';
 
 declare global {
@@ -65,24 +66,28 @@ export class SkulptRunner {
     }
 
     try {
-      await Sk.misceval.asyncToPromise(() =>
-        Sk.importMainWithBody('<stdin>', false, code, true)
-      );
+      const shouldCaptureTurtle = turtleSummary.imported || turtleSummary.created;
+      const executableCode = shouldCaptureTurtle ? withTurtleCapture(code) : code;
+      await Sk.misceval.asyncToPromise(() => Sk.importMainWithBody('<stdin>', false, executableCode, true));
+      const captured = shouldCaptureTurtle ? parseCapturedTurtleOutput(this.output) : null;
       return {
-        output: this.output,
+        output: captured?.output || this.output,
         error: null,
         canvasData: this.captureCanvasData(),
         executionTime: Date.now() - startTime,
         turtleSummary,
+        turtleCommands: captured?.commands || [],
       };
-    } catch (err: any) {
-      const rawError = err.toString ? err.toString() : String(err);
+    } catch (err: unknown) {
+      const captured = parseCapturedTurtleOutput(this.output);
+      const rawError = err instanceof Error ? err.toString() : String(err);
       return {
-        output: this.output,
+        output: captured.output,
         error: rawError,
         canvasData: null,
         executionTime: Date.now() - startTime,
         turtleSummary,
+        turtleCommands: captured.commands,
       };
     }
   }

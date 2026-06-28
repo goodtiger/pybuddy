@@ -1,28 +1,13 @@
 import { z } from 'zod';
-import { checkTutorInput, generateTutorReply } from '@/lib/ai-tutor/safety-filter';
-import { LessonSchema } from '@/lib/courses/lesson-schema';
+import { generateTutorReply } from '@/lib/ai-tutor/local-replies';
+import { buildSocraticSystemPrompt, buildTutorContext } from '@/lib/ai-tutor/prompts';
+import { checkTutorInput, filterTutorOutput } from '@/lib/ai-tutor/safety-filter';
+import { checkRateLimit, estimateTokens, recordRequest } from '@/lib/ai-tutor/rate-limiter';
+import { TutorRequestSchema, StreamChunkSchema, StreamDoneSchema, StreamErrorSchema } from '@/lib/ai-tutor/schemas';
 
 export const runtime = 'nodejs';
 
-const TutorRequestSchema = z.object({
-  message: z.string().min(1).max(240),
-  lesson: LessonSchema,
-  currentCode: z.string().max(4000),
-  currentError: z.string().nullable().optional(),
-  history: z
-    .array(z.object({ role: z.enum(['user', 'assistant']), content: z.string().max(500) }))
-    .max(10)
-    .optional(),
-});
-
 const AI_BASE_URL = process.env.AI_BASE_URL || 'https://api.openai.com/v1';
-
-const systemPrompt = [
-  '你是 PyBuddy 的儿童 Python 导师，服务对象是 6-12 岁孩子。',
-  '只回答当前课程相关的 Python、Blockly、turtle、调试问题。',
-  '不要直接给完整答案；给一个小提示、下一步或反问，引导孩子自己完成。',
-  '使用简短中文，语气温和，每次不超过 80 个汉字。',
-].join('\n');
 
 function sseEncode(data: string): string {
   return `data: ${data}\n\n`;
@@ -36,16 +21,42 @@ function sseHeaders(): Record<string, string> {
   };
 }
 
-function sendLocalSseReply(payload: z.infer<typeof TutorRequestSchema>, source: string): Response {
+function getIdentifier(request: Request): string {
+  const learnerId = request.headers.get('x-learner-id');
+  if (learnerId) return learnerId;
+  const forwarded = request.headers.get('x-forwarded-for');
+  if (forwarded) return forwarded.split(',')[0].trim();
+  return 'anonymous';
+}
+
+function recordTutorRequest(identifier: string, message: string, reply: string): void {
+  recordRequest(identifier, estimateTokens(message) + estimateTokens(reply));
+}
+
+function sendLocalSseReply(
+  payload: z.infer<typeof TutorRequestSchema>,
+  identifier: string,
+  source: z.infer<typeof StreamDoneSchema>['source'],
+): Response {
   const localReply = generateTutorReply({
     message: payload.message,
     lesson: payload.lesson,
     currentCode: payload.currentCode,
     currentError: payload.currentError,
+    attempts: payload.attempts,
   });
+  const reply = filterTutorOutput(localReply);
+  recordTutorRequest(identifier, payload.message, reply);
   return new Response(
-    `${sseEncode(JSON.stringify({ text: localReply }))}event: done\n${sseEncode(JSON.stringify({ source }))}`,
+    `${sseEncode(JSON.stringify(StreamChunkSchema.parse({ text: reply })))}event: done\n${sseEncode(JSON.stringify(StreamDoneSchema.parse({ source })))}`,
     { headers: sseHeaders() },
+  );
+}
+
+function sendRateLimitedSseReply(): Response {
+  return new Response(
+    sseEncode(JSON.stringify(StreamErrorSchema.parse({ text: '小老师需要休息一下，请稍等再问吧。' }))),
+    { headers: sseHeaders(), status: 429 },
   );
 }
 
@@ -56,13 +67,15 @@ function chooseApiEndpoint(): '/responses' | '/chat/completions' {
 }
 
 function buildStreamBody(payload: z.infer<typeof TutorRequestSchema>, endpoint: string) {
-  const contextContent = [
-    `课程：${payload.lesson.title}`,
-    `目标：${payload.lesson.objectives.join('；')}`,
-    `提示：${payload.lesson.hints.join('；')}`,
-    `当前代码：\n${payload.currentCode || '(空)'}`,
-    `当前错误：${payload.currentError || '(无)'}`,
-  ].join('\n\n');
+  const promptInput = {
+    lesson: payload.lesson,
+    learnerAge: null,
+    errorContext: payload.currentError,
+    attempts: payload.attempts,
+    code: payload.currentCode,
+  };
+  const systemPrompt = buildSocraticSystemPrompt(promptInput);
+  const contextContent = buildTutorContext(promptInput);
 
   const historyMessages = (payload.history || []).map((msg) => ({
     role: msg.role === 'user' ? 'user' : (endpoint === '/responses' ? 'model' : 'assistant'),
@@ -128,12 +141,27 @@ function parseResponsesApiChunk(raw: string): string | null | 'done' {
 }
 
 export async function POST(request: Request) {
-  const parsed = TutorRequestSchema.safeParse(await request.json().catch(() => null));
-
-  if (!parsed.success) {
-    return new Response(sseEncode(JSON.stringify({ text: '请求参数无效' })), {
+  let reqBody: unknown;
+  try {
+    reqBody = await request.json();
+  } catch {
+    return new Response(sseEncode(JSON.stringify({ text: 'Invalid JSON in request body' })), {
       headers: sseHeaders(),
     });
+  }
+
+  const parsed = TutorRequestSchema.safeParse(reqBody);
+
+  if (!parsed.success) {
+    const errorDetails = parsed.error.issues.map((e) => ({
+      path: e.path.join('.'),
+      message: e.message,
+      code: e.code,
+    }));
+    return new Response(
+      sseEncode(JSON.stringify({ text: '请求参数无效', details: errorDetails })),
+      { headers: sseHeaders() }
+    );
   }
 
   const safety = checkTutorInput(parsed.data.message);
@@ -144,8 +172,12 @@ export async function POST(request: Request) {
     );
   }
 
+  const identifier = getIdentifier(request);
+  const limit = checkRateLimit(identifier);
+  if (!limit.allowed) return sendRateLimitedSseReply();
+
   const apiKey = process.env.OPENAI_API_KEY;
-  if (!apiKey) return sendLocalSseReply(parsed.data, 'local');
+  if (!apiKey) return sendLocalSseReply(parsed.data, identifier, 'local');
 
   try {
     const endpoint = chooseApiEndpoint();
@@ -160,7 +192,7 @@ export async function POST(request: Request) {
       body: JSON.stringify(requestBody),
     });
 
-    if (!response.ok) return sendLocalSseReply(parsed.data, 'local');
+    if (!response.ok) return sendLocalSseReply(parsed.data, identifier, 'local');
 
     const openAiStream = response.body;
     if (!openAiStream) {
@@ -172,11 +204,22 @@ export async function POST(request: Request) {
     const encoder = new TextEncoder();
     const decoder = new TextDecoder();
     let buffer = '';
+    let reply = '';
 
     const isChatCompletions = endpoint === '/chat/completions';
 
     const stream = new ReadableStream({
       async start(controller) {
+        const sendFilteredOpenAiReply = () => {
+          const filteredReply = filterTutorOutput(reply);
+          recordTutorRequest(identifier, parsed.data.message, filteredReply);
+          controller.enqueue(encoder.encode(sseEncode(JSON.stringify(StreamChunkSchema.parse({ text: filteredReply })))));
+          controller.enqueue(
+            encoder.encode(`event: done\n${sseEncode(JSON.stringify(StreamDoneSchema.parse({ source: 'openai' })))}`),
+          );
+          controller.close();
+        };
+
         try {
           for await (const chunk of openAiStream as unknown as AsyncIterable<Uint8Array>) {
             buffer += decoder.decode(chunk, { stream: true });
@@ -195,31 +238,28 @@ export async function POST(request: Request) {
                 : parseResponsesApiChunk(dataStr);
 
               if (delta === 'done') {
-                controller.enqueue(
-                  encoder.encode(`event: done\n${sseEncode(JSON.stringify({ source: 'openai' }))}`),
-                );
-                controller.close();
+                sendFilteredOpenAiReply();
                 return;
               }
               if (delta) {
-                controller.enqueue(encoder.encode(sseEncode(JSON.stringify({ text: delta }))));
+                reply += delta;
               }
             }
           }
 
-          controller.enqueue(
-            encoder.encode(`event: done\n${sseEncode(JSON.stringify({ source: 'openai' }))}`),
-          );
-          controller.close();
+          sendFilteredOpenAiReply();
         } catch {
-          controller.enqueue(encoder.encode(sseEncode(JSON.stringify({ text: generateTutorReply({
+          const localReply = filterTutorOutput(generateTutorReply({
             message: parsed.data.message,
             lesson: parsed.data.lesson,
             currentCode: parsed.data.currentCode,
             currentError: parsed.data.currentError,
-          }) }))));
+            attempts: parsed.data.attempts,
+          }));
+          recordTutorRequest(identifier, parsed.data.message, localReply);
+          controller.enqueue(encoder.encode(sseEncode(JSON.stringify(StreamChunkSchema.parse({ text: localReply })))));
           controller.enqueue(
-            encoder.encode(`event: done\n${sseEncode(JSON.stringify({ source: 'local' }))}`),
+            encoder.encode(`event: done\n${sseEncode(JSON.stringify(StreamDoneSchema.parse({ source: 'local' })))}`),
           );
           controller.close();
         }
@@ -228,6 +268,6 @@ export async function POST(request: Request) {
 
     return new Response(stream, { headers: sseHeaders() });
   } catch {
-    return sendLocalSseReply(parsed.data, 'local');
+    return sendLocalSseReply(parsed.data, identifier, 'local');
   }
 }

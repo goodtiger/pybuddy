@@ -41,10 +41,24 @@ export interface Lesson {
       min_repeats?: number;
     };
     output_contains?: string[];
+    semantic_checks?: SemanticCheck[];
   };
   debug_mode?: {
     has_bug: boolean;
     bug_description?: string;
     hint?: string;
   };
+}
+
+export type SemanticCheckType =
+  | 'has_for_loop'
+  | 'has_while_loop'
+  | 'has_function_def'
+  | 'has_if_statement'
+  | 'uses_variable'
+  | 'has_function_call';
+
+export interface SemanticCheck {
+  type: SemanticCheckType;
+  target?: string;
 }

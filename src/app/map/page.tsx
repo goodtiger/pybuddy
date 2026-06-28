@@ -12,6 +12,7 @@ import { getProgressLessonKey } from '@/lib/courses/course-constants';
 import { getLearnPath } from '@/lib/courses/lesson-routing';
 import { useProgressStore } from '@/store/progress-store';
 import { useUserStore } from '@/store/user-store';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 import type { Lesson } from '@/types/lesson';
 
 const SPACING = 220;
@@ -19,6 +20,7 @@ const ZONE_COLORS = ['#8B5CF6', '#34D399', '#B5A642', '#3B82F6'];
 const ZONE_LABELS: Record<number, string[]> = {
   1: ['基础语法', '海龟入门', '循环图形', '综合创作'],
   2: ['条件判断', '随机与列表', '函数魔法', '综合项目'],
+  3: ['while循环', 'input与字符串', '字典与f-string', '魔法岛创作'],
 };
 
 interface CourseLevelResponse {
@@ -62,6 +64,7 @@ export default function MapPage() {
   const [selectedLesson, setSelectedLesson] = useState<Lesson | null>(null);
   const [pathOffset, setPathOffset] = useState(2000);
   const svgRef = useRef<SVGSVGElement>(null);
+  const { reduced } = useReducedMotion();
 
   useEffect(() => {
     let cancelled = false;
@@ -263,26 +266,26 @@ export default function MapPage() {
           const isLocked = lessonNumber > displayedCurrentLesson;
           const stars = lessonStars[lessonKey] || 0;
 
-          return (
-            <motion.button
-              key={lesson.id}
-              onClick={() => !isLocked && setSelectedLesson(lesson)}
-              disabled={isLocked}
-              className={`absolute z-10 flex h-[58px] w-[58px] items-center justify-center rounded-full border-2 text-[13px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.15)] transition-transform no-select active:scale-95 ${
-                isCompleted
-                  ? 'border-white bg-white text-[#1F2937]'
-                  : isCurrent
-                  ? 'map-node-current border-white bg-white text-[#1F2937] ring-4 ring-white/30'
-                  : 'cursor-not-allowed border-white/40 bg-white/20 text-white backdrop-blur-sm'
-              }`}
-              style={{ left: `calc(50% + ${pos.x - 256 - 29}px)`, top: `${pos.y}px` }}
-              whileHover={!isLocked ? { scale: 1.15 } : {}}
-              initial={{ scale: 0 }}
-              whileInView={{ scale: 1 }}
-              viewport={{ once: true, margin: '-50px' }}
-              transition={{ type: 'spring', delay: index * 0.04 }}
-              title={lesson.title}
-            >
+           return (
+             <motion.button
+               key={lesson.id}
+               onClick={() => !isLocked && setSelectedLesson(lesson)}
+               disabled={isLocked}
+               className={`absolute z-10 flex h-[58px] w-[58px] items-center justify-center rounded-full border-2 text-[13px] font-bold shadow-[0_2px_8px_rgba(0,0,0,0.15)] transition-transform no-select active:scale-95 ${
+                 isCompleted
+                   ? 'border-white bg-white text-[#1F2937]'
+                   : isCurrent
+                   ? 'map-node-current border-white bg-white text-[#1F2937] ring-4 ring-white/30'
+                   : 'cursor-not-allowed border-white/40 bg-white/20 text-white backdrop-blur-sm'
+               }`}
+               style={{ left: `calc(50% + ${pos.x - 256 - 29}px)`, top: `${pos.y}px` }}
+               whileHover={!isLocked ? { scale: 1.15 } : {}}
+               initial={reduced ? {} : { scale: 0 }}
+               whileInView={reduced ? {} : { scale: 1 }}
+               viewport={{ once: true, margin: '-50px' }}
+               transition={reduced ? {} : { type: 'spring', delay: index * 0.04 }}
+               title={lesson.title}
+             >
               {isCompleted ? (
                 <div className="flex flex-col items-center">
                   <StarIcon className="h-5 w-5" filled />
@@ -301,8 +304,8 @@ export default function MapPage() {
       {selectedLesson && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-6 backdrop-blur-sm">
           <motion.div
-            initial={{ scale: 0.9, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
+            initial={reduced ? {} : { scale: 0.9, opacity: 0 }}
+            animate={reduced ? {} : { scale: 1, opacity: 1 }}
             className="w-full max-w-sm rounded-[16px] bg-white p-6 shadow-[0_8px_32px_rgba(0,0,0,0.15)]"
           >
             <p className="text-center text-[13px] font-quicksand font-bold text-[#3B82F6]">

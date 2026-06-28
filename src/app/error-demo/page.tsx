@@ -1,8 +1,10 @@
 'use client';
 
 import { motion } from 'framer-motion';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 export default function ErrorDemoPage() {
+  const { reduced } = useReducedMotion();
   return (
     <div className="min-h-screen bg-[#F0F7FF] flex flex-col items-center">
       {/* Header */}
@@ -19,9 +21,9 @@ export default function ErrorDemoPage() {
         {/* Error speech bubble */}
         <motion.div
           className="speech-bubble text-center max-w-xs"
-          initial={{ y: 20, opacity: 0 }}
-          animate={{ y: 0, opacity: 1 }}
-          transition={{ delay: 0.2 }}
+          initial={reduced ? {} : { y: 20, opacity: 0 }}
+          animate={reduced ? {} : { y: 0, opacity: 1 }}
+          transition={reduced ? {} : { delay: 0.2 }}
         >
           <p className="text-[18px] font-quicksand font-bold text-[#0D9488]">
             哎呀！这里少了个冒号哦！
@@ -34,9 +36,9 @@ export default function ErrorDemoPage() {
         {/* Turtle character */}
         <motion.div
           className="relative"
-          initial={{ scale: 0 }}
-          animate={{ scale: 1 }}
-          transition={{ delay: 0.4, type: 'spring', stiffness: 200 }}
+          initial={reduced ? {} : { scale: 0 }}
+          animate={reduced ? {} : { scale: 1 }}
+          transition={reduced ? {} : { delay: 0.4, type: 'spring', stiffness: 200 }}
         >
           <div className="w-[160px] h-[160px] rounded-[20px] bg-white flex items-center justify-center shadow-[0_4px_16px_rgba(0,0,0,0.08)]">
             <div className="relative">

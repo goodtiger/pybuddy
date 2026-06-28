@@ -1,24 +1,54 @@
+export type TurtleCommandName =
+  | 'forward'
+  | 'backward'
+  | 'right'
+  | 'left'
+  | 'penup'
+  | 'pendown'
+  | 'color'
+  | 'pencolor'
+  | 'fillcolor'
+  | 'goto'
+  | 'circle'
+  | 'pensize'
+  | 'speed'
+  | 'dot';
+
+export type TurtleCommandArgument = string | number | boolean | null;
+
+export interface TurtleCommand {
+  readonly name: TurtleCommandName;
+  readonly args: readonly TurtleCommandArgument[];
+}
+
+export interface TurtleReplay {
+  readonly commands: readonly TurtleCommand[];
+  readonly screenshot?: string;
+  readonly timestamp: number;
+}
+
 export interface TurtleRunSummary {
-  imported: boolean;
-  created: boolean;
-  movementCount: number;
-  turnCount: number;
-  circleCount: number;
-  colorCount: number;
-  penCount: number;
-  repeatCount: number;
+  readonly imported: boolean;
+  readonly created: boolean;
+  readonly movementCount: number;
+  readonly turnCount: number;
+  readonly circleCount: number;
+  readonly colorCount: number;
+  readonly penCount: number;
+  readonly repeatCount: number;
 }
 
 export interface RunResult {
-  output: string[];
-  error: string | null;
-  canvasData: string | null;
-  executionTime: number;
-  turtleSummary?: TurtleRunSummary;
+  readonly output: string[];
+  readonly error: string | null;
+  readonly canvasData: string | null;
+  readonly executionTime: number;
+  readonly turtleSummary?: TurtleRunSummary;
+  readonly turtleCommands?: readonly TurtleCommand[];
 }
 
 export interface TutorMessage {
-  role: 'user' | 'assistant';
-  content: string;
-  timestamp: Date;
+  readonly role: 'user' | 'assistant';
+  readonly content: string;
+  readonly timestamp: Date;
 }

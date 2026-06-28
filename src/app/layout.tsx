@@ -3,6 +3,9 @@ import { Quicksand, JetBrains_Mono } from "next/font/google";
 import { AppPreferencesProvider } from "@/components/AppPreferencesProvider";
 import { PwaRegistrar } from "@/components/PwaRegistrar";
 import { BottomNav } from "@/components/ui/bottom-nav";
+import { OfflineIndicator } from "@/components/ui/OfflineIndicator";
+import { ServiceWorkerRegister } from "@/components/ui/ServiceWorkerRegister";
+import { ReducedMotionProvider } from "@/components/ui/ReducedMotionProvider";
 import "./globals.css";
 
 const quicksand = Quicksand({
@@ -48,11 +51,15 @@ export default function RootLayout({
       <body
         className={`${quicksand.variable} ${jetbrains.variable} font-body antialiased`}
       >
-        <AppPreferencesProvider>
-          {children}
-          <BottomNav />
-          <PwaRegistrar />
-        </AppPreferencesProvider>
+        <OfflineIndicator />
+        <ReducedMotionProvider>
+          <AppPreferencesProvider>
+            {children}
+            <BottomNav />
+            <PwaRegistrar />
+            <ServiceWorkerRegister />
+          </AppPreferencesProvider>
+        </ReducedMotionProvider>
       </body>
     </html>
   );

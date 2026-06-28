@@ -3,9 +3,10 @@
 import { useProgressStore } from '@/store/progress-store';
 import { motion } from 'framer-motion';
 import { useState } from 'react';
-import { LEVEL_1_LESSON_COUNT, TOTAL_LESSON_COUNT } from '@/lib/courses/course-constants';
+import { LEVEL_1_LESSON_COUNT, LEVEL_2_LESSON_COUNT, TOTAL_LESSON_COUNT } from '@/lib/courses/course-constants';
 import { useProjectStore } from '@/store/project-store';
 import { useUserStore } from '@/store/user-store';
+import { useReducedMotion } from '@/hooks/useReducedMotion';
 
 const BADGES = [
   { icon: '🖥️', label: '第一句代码', color: 'bg-[#22C55E]', requiredLessons: 1 },
@@ -16,7 +17,8 @@ const BADGES = [
   { icon: '🔁', label: '循环入门', color: 'bg-[#B5A642]', requiredLessons: 11 },
   { icon: '🌸', label: '图形创作', color: 'bg-[#3B82F6]', requiredLessons: 14 },
   { icon: '🏆', label: 'Level 1 完成', color: 'bg-[#22C55E]', requiredLessons: LEVEL_1_LESSON_COUNT },
-  { icon: '🏝️', label: 'Level 2 完成', color: 'bg-[#B5A642]', requiredLessons: TOTAL_LESSON_COUNT },
+  { icon: '🏝️', label: 'Level 2 完成', color: 'bg-[#B5A642]', requiredLessons: LEVEL_1_LESSON_COUNT + LEVEL_2_LESSON_COUNT },
+  { icon: '🪄', label: 'Level 3 完成', color: 'bg-[#8B5CF6]', requiredLessons: TOTAL_LESSON_COUNT },
 ];
 
 export default function ProfilePage() {
@@ -24,6 +26,7 @@ export default function ProfilePage() {
   const projects = useProjectStore((state) => state.projects);
   const { nickname, users } = useUserStore();
   const [activeNav, setActiveNav] = useState('成就');
+  const { reduced } = useReducedMotion();
   const unlockedBadges = BADGES.filter((badge) => completedLessons.length >= badge.requiredLessons);
   const nextMilestone = BADGES.find((badge) => completedLessons.length < badge.requiredLessons);
   const progressPct = Math.min(100, Math.round((completedLessons.length / TOTAL_LESSON_COUNT) * 100));
@@ -57,8 +60,8 @@ export default function ProfilePage() {
           {/* Profile card */}
           <motion.div
             className="rounded-[16px] bg-white p-4 shadow-sm mb-4"
-            initial={{ y: 20, opacity: 0 }}
-            animate={{ y: 0, opacity: 1 }}
+            initial={reduced ? {} : { y: 20, opacity: 0 }}
+            animate={reduced ? {} : { y: 0, opacity: 1 }}
           >
             <div className="flex items-center gap-4">
               <div className="relative">

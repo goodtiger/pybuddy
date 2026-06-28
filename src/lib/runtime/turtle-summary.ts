@@ -17,7 +17,7 @@ function countMatches(code: string, pattern: RegExp) {
 
 export function summarizeTurtleCode(code: string): TurtleRunSummary {
   return {
-    imported: /\bimport\s+turtle\b/.test(code),
+    imported: /(?:\bimport\s+turtle\b|\bfrom\s+turtle\s+import\b)/.test(code),
     created: /\bturtle\.Turtle\s*\(/.test(code),
     movementCount: countMatches(code, /\.(?:forward|backward)\s*\(/g),
     turnCount: countMatches(code, /\.(?:right|left)\s*\(/g),

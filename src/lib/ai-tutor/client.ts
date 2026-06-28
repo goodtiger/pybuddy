@@ -1,20 +1,27 @@
-import { generateTutorReply } from '@/lib/ai-tutor/safety-filter';
+import { generateTutorReply } from '@/lib/ai-tutor/local-replies';
 import type { Lesson } from '@/types/lesson';
 
 interface TutorMessage {
-  role: string;
-  content: string;
+  readonly role: string;
+  readonly content: string;
 }
 
 interface TutorClientInput {
-  message: string;
-  lesson: Lesson;
-  currentCode: string;
-  currentError?: string | null;
-  history?: TutorMessage[];
+  readonly message: string;
+  readonly lesson: Lesson;
+  readonly currentCode: string;
+  readonly currentError?: string | null;
+  readonly attempts?: number;
+  readonly history?: readonly TutorMessage[];
+}
+
+function getTutorAttempts(input: TutorClientInput): number {
+  return input.attempts ?? (input.history?.filter((msg) => msg.role === 'user').length ?? 0) + 1;
 }
 
 export async function askTutor(input: TutorClientInput): Promise<string> {
+  const attempts = getTutorAttempts(input);
+
   try {
     const response = await fetch('/api/tutor', {
       method: 'POST',
@@ -24,6 +31,7 @@ export async function askTutor(input: TutorClientInput): Promise<string> {
         lesson: input.lesson,
         currentCode: input.currentCode,
         currentError: input.currentError,
+        attempts,
         history: input.history,
       }),
     });
@@ -45,6 +53,7 @@ export async function askTutor(input: TutorClientInput): Promise<string> {
     lesson: input.lesson,
     currentCode: input.currentCode,
     currentError: input.currentError,
+    attempts,
   });
 }
 
@@ -53,9 +62,11 @@ export interface TutorStreamResult {
 }
 
 export async function askTutorStream(
-  input: TutorClientInput & { history?: Array<{ role: string; content: string }> },
+  input: TutorClientInput,
   onChunk: (chunk: string) => void
 ): Promise<TutorStreamResult> {
+  const attempts = getTutorAttempts(input);
+
   const response = await fetch('/api/tutor/stream', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -64,6 +75,7 @@ export async function askTutorStream(
       lesson: input.lesson,
       currentCode: input.currentCode,
       currentError: input.currentError,
+      attempts,
       history: input.history,
     }),
   });
